@@ -1,0 +1,190 @@
+'use strict';
+
+/*
+ * Client payment ledger: pure, side-effect-free engine.
+ *
+ * Cash basis. Charged = Invoices (status not Draft/Cancelled) on their issue date.
+ * Paid = recorded payments[] only. Proformas are never charges; their payments show as
+ * advances unless an invoice carries a copy (sourceProformaId), which is then listed once
+ * as the invoice payment. Quotations never appear. Currencies are never combined:
+ * currency = doc.currency, anything other than 'AED' is INR.
+ */
+(function (root) {
+  const round2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+  const num = v => Number(v) || 0;
+  const EPSILON = 0.005;
+  const MARKED_PAID_NOTE = 'Marked paid, no payment recorded — check';
+  const KIND_ORDER = { invoice: 0, payment: 1, advance: 1 };
+
+  const currencyOf = doc => (doc && doc.currency === 'AED' ? 'AED' : 'INR');
+  const nameKey = name => String(name == null ? '' : name).trim().toLowerCase();
+
+  // Same link rules as the CRM's documentClient(): client.id, then clientId, then name.
+  function resolveClientId(state, doc) {
+    const clients = (state && state.clients) || [];
+    const ref = (doc && doc.client) || {};
+    const id = ref.id || doc.clientId;
+    if (id && clients.some(c => c.id === id)) return id;
+    const key = nameKey(ref.name);
+    if (key) {
+      const byName = clients.find(c => nameKey(c.name) === key);
+      if (byName) return byName.id;
+    }
+    return id || (key ? 'name:' + key : '');
+  }
+
+  const isCountedInvoice = (doc, statusFn) => {
+    if (!doc || doc.type !== 'Invoice') return false;
+    const s = statusFn(doc);
+    return s !== 'Draft' && s !== 'Cancelled';
+  };
+
+  function clientDocs(state, clientId, statusFn) {
+    const docs = ((state && state.documents) || []).filter(d => resolveClientId(state, d) === clientId);
+    return {
+      invoices: docs.filter(d => isCountedInvoice(d, statusFn)),
+      proformas: docs.filter(d => d.type === 'Proforma')
+    };
+  }
+
+  // Proforma payments that an invoice already carries as a copy. Returns a Set of proforma payment objects.
+  function copiedAdvances(proforma, invoices) {
+    const claimed = new Set();
+    const copies = [];
+    invoices.forEach(inv => (inv.payments || []).forEach(p => {
+      if (p && p.sourceProformaId === proforma.id) copies.push(p);
+    }));
+    const covered = new Set();
+    const pass = same => (proforma.payments || []).forEach(pp => {
+      if (covered.has(pp)) return;
+      const copy = copies.find(c => !claimed.has(c) && same(pp, c));
+      if (copy) { claimed.add(copy); covered.add(pp); }
+    });
+    pass((pp, c) => pp.id && c.id && pp.id === c.id);
+    pass((pp, c) => String(pp.date || '') === String(c.date || '') && round2(num(pp.amount)) === round2(num(c.amount)));
+    return covered;
+  }
+
+  function buildEntries(state, clientId, currency, totalsFn, statusFn, today) {
+    const { invoices: allInvoices, proformas: allProformas } = clientDocs(state, clientId, statusFn);
+    const invoices = allInvoices.filter(d => currencyOf(d) === currency);
+    const proformas = allProformas.filter(d => currencyOf(d) === currency);
+    const entries = [];
+    let overdueAmount = 0;
+    let overdueSince = '';
+
+    invoices.forEach(doc => {
+      const t = totalsFn(doc) || {};
+      const total = round2(num(t.total));
+      const payments = doc.payments || [];
+      const balance = t.balance !== undefined ? num(t.balance) : total - num(t.paid);
+      const entry = {
+        date: String(doc.date || ''), documentId: doc.id, number: doc.number || '',
+        details: 'Invoice · ' + (doc.project || (doc.items && doc.items[0] && doc.items[0].name) || ''),
+        charged: total, paid: 0, kind: 'invoice'
+      };
+      if (doc.due && String(doc.due) < today && balance > EPSILON) {
+        entry.overdue = true;
+        overdueAmount = round2(overdueAmount + balance);
+        if (!overdueSince || String(doc.due) < overdueSince) overdueSince = String(doc.due);
+      }
+      if ((doc.status === 'Paid' || statusFn(doc) === 'Paid') && !payments.length) entry.note = MARKED_PAID_NOTE;
+      entries.push(entry);
+      payments.forEach(p => entries.push({
+        date: String(p.date || doc.date || ''), documentId: doc.id, number: doc.number || '',
+        details: 'Payment · ' + (p.reference || 'Payment'),
+        charged: 0, paid: round2(num(p.amount)), kind: 'payment'
+      }));
+    });
+
+    proformas.forEach(pf => {
+      const covered = copiedAdvances(pf, invoices);
+      (pf.payments || []).forEach(p => {
+        if (covered.has(p)) return;
+        entries.push({
+          date: String(p.date || pf.date || ''), documentId: pf.id, number: pf.number || '',
+          details: 'Advance received (' + (pf.number || '') + ')',
+          charged: 0, paid: round2(num(p.amount)), kind: 'advance'
+        });
+      });
+    });
+
+    entries.sort((a, b) => a.date.localeCompare(b.date) || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
+    return { entries, overdueAmount, overdueSince };
+  }
+
+  function clientCurrencies(state, clientId, opts) {
+    const statusFn = (opts && opts.statusFn) || (d => d.status);
+    const { invoices, proformas } = clientDocs(state, clientId, statusFn);
+    const found = new Set(invoices.map(currencyOf));
+    proformas.forEach(pf => { if ((pf.payments || []).length) found.add(currencyOf(pf)); });
+    return ['INR', 'AED'].filter(c => found.has(c));
+  }
+
+  function clientStatement(state, clientId, opts) {
+    const o = opts || {};
+    const currency = o.currency === 'AED' ? 'AED' : 'INR';
+    const today = o.today || '';
+    const { entries, overdueAmount, overdueSince } = buildEntries(state, clientId, currency, o.totalsFn, o.statusFn, today);
+    let opening = 0;
+    const rows = [];
+    let charged = 0;
+    let paid = 0;
+    let balance = 0;
+    entries.forEach(e => {
+      if (o.from && e.date < o.from) { opening = round2(opening + e.charged - e.paid); balance = opening; return; }
+      if (o.to && e.date > o.to) return;
+      balance = round2(balance + e.charged - e.paid);
+      charged = round2(charged + e.charged);
+      paid = round2(paid + e.paid);
+      rows.push({ ...e, balance });
+    });
+    return {
+      currency, opening, rows,
+      totals: { charged, paid, balance: rows.length ? balance : opening },
+      overdue: { amount: overdueAmount, since: overdueSince }
+    };
+  }
+
+  function overview(state, opts) {
+    const o = opts || {};
+    const today = o.today || '';
+    const clients = (state && state.clients) || [];
+    const names = new Map(clients.map(c => [c.id, c.name || '']));
+    const seen = new Map();
+    ((state && state.documents) || []).forEach(d => {
+      if (d.type !== 'Invoice' && d.type !== 'Proforma') return;
+      const clientId = resolveClientId(state, d);
+      if (!clientId) return;
+      const key = clientId + '|' + currencyOf(d);
+      if (!seen.has(key)) seen.set(key, { clientId, currency: currencyOf(d), name: names.has(clientId) ? names.get(clientId) : ((d.client && d.client.name) || '') });
+    });
+    const rows = [];
+    const totals = {};
+    [...seen.values()].forEach(({ clientId, currency, name }) => {
+      const { entries, overdueAmount } = buildEntries(state, clientId, currency, o.totalsFn, o.statusFn, today);
+      if (!entries.length) return;
+      let invoiced = 0;
+      let paid = 0;
+      let lastPayment = '';
+      entries.forEach(e => {
+        invoiced = round2(invoiced + e.charged);
+        paid = round2(paid + e.paid);
+        if (e.paid && e.date > lastPayment) lastPayment = e.date;
+      });
+      const row = { clientId, name, currency, invoiced, paid, outstanding: round2(invoiced - paid), overdue: overdueAmount, lastPayment };
+      rows.push(row);
+      const t = totals[currency] || (totals[currency] = { invoiced: 0, paid: 0, outstanding: 0, overdue: 0 });
+      t.invoiced = round2(t.invoiced + row.invoiced);
+      t.paid = round2(t.paid + row.paid);
+      t.outstanding = round2(t.outstanding + row.outstanding);
+      t.overdue = round2(t.overdue + row.overdue);
+    });
+    rows.sort((a, b) => a.name.localeCompare(b.name) || a.currency.localeCompare(b.currency));
+    return { rows, totals };
+  }
+
+  const api = { clientStatement, clientCurrencies, overview };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.crmLedger = api;
+})(typeof window !== 'undefined' ? window : globalThis);
