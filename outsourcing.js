@@ -287,7 +287,7 @@
     });
     return { rows, totals: totalsByCurrency };
   }
-  window.crmOutsourcingReport = { buildRows };
+  window.crmOutsourcingReport = { buildRows, money };
 
   function reportHtml(report) {
     if (!report.rows.length) {
@@ -314,6 +314,13 @@
       ${totalLines}`;
   }
 
+  window.crmOutsourcingReport.reportHtml = reportHtml;
+
+  // Accounts keeps a one-line link; the full report lives on the Outsourced page.
+  function accountsLinkHtml() {
+    return `<p class="outsourcing-link"><b>Outsourced services &amp; commission</b> <button type="button" class="linklike" onclick="nav('Outsourced')">Open Outsourced &rarr;</button></p>`;
+  }
+
   function renderReportPanel() {
     const app = document.getElementById('app');
     let panel = document.getElementById('outsourcingReport');
@@ -327,7 +334,7 @@
       panel.className = 'panel outsourcing-report';
       panel.id = 'outsourcingReport';
     }
-    panel.innerHTML = reportHtml(buildRows(db, totals));
+    panel.innerHTML = accountsLinkHtml();
     const anchor = document.getElementById('accounts-vendor-bills');
     if (anchor && anchor.parentNode) {
       if (anchor.previousElementSibling !== panel) anchor.parentNode.insertBefore(panel, anchor);

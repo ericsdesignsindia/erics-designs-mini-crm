@@ -203,7 +203,26 @@
     return result;
   }
 
-  const api = { providerKey, isOutsourced, documentCommission, paidRatio, syncProviderBills, reviewInvoiceBills };
+  // Per provider and currency: total cost, paid and still due, from Outsourced services bills.
+  function providerSummary(state) {
+    const groups = new Map();
+    ((state && state.vendorBills) || []).forEach(b => {
+      if (!b || b.category !== CATEGORY) return;
+      const currency = b.currency === 'AED' ? 'AED' : 'INR';
+      const key = b.providerKey || providerKey(b.vendor);
+      const id = key + ' ' + currency;
+      const stamp = String(b.created || b.updated || b.due || '');
+      let g = groups.get(id);
+      if (!g) { g = { provider: b.vendor || '', currency, cost: 0, paid: 0, stamp }; groups.set(id, g); }
+      if (stamp >= g.stamp) { g.stamp = stamp; g.provider = b.vendor || g.provider; }
+      g.cost = round2(g.cost + num(b.amount));
+      if (b.status === 'Paid') g.paid = round2(g.paid + num(b.amount));
+    });
+    return [...groups.values()].map(g => ({ provider: g.provider, currency: g.currency, cost: g.cost, paid: g.paid, due: round2(g.cost - g.paid) }))
+      .sort((a, b) => a.currency.localeCompare(b.currency) || a.provider.localeCompare(b.provider));
+  }
+
+  const api = { providerKey, isOutsourced, documentCommission, paidRatio, syncProviderBills, reviewInvoiceBills, providerSummary };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.crmOutsourcing = api;
 })(typeof window !== 'undefined' ? window : globalThis);

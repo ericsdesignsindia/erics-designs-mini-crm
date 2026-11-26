@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  providerKey, isOutsourced, documentCommission, paidRatio, syncProviderBills, reviewInvoiceBills
+  providerKey, isOutsourced, documentCommission, paidRatio, syncProviderBills, reviewInvoiceBills, providerSummary
 } = require('../outsourcing-engine.js');
 
 const round2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
@@ -362,4 +362,29 @@ test('open bill vendor follows the current provider display name', () => {
   assert.equal(state.vendorBills[0].vendor, 'PIXEL Studio');
   assert.equal(r.updated.length, 0, 'a name refresh alone is not an amount change');
   assert.equal(state.vendorBills[0].due, '2026-11-28');
+});
+
+test('providerSummary groups by provider and currency', () => {
+  const bill = (extra) => Object.assign({ category: 'Outsourced services', providerKey: 'pixel-studio', vendor: 'Pixel Studio', currency: 'INR', status: 'Pending' }, extra);
+  const rows = providerSummary({ vendorBills: [
+    bill({ amount: 3000, status: 'Paid' }),
+    bill({ amount: 1000 }),
+    bill({ amount: 500, currency: 'AED' })
+  ] });
+  assert.equal(rows.length, 2);
+  const inr = rows.find(r => r.currency === 'INR');
+  assert.deepEqual({ cost: inr.cost, paid: inr.paid, due: inr.due }, { cost: 4000, paid: 3000, due: 1000 });
+  assert.equal(inr.provider, 'Pixel Studio');
+  const aed = rows.find(r => r.currency === 'AED');
+  assert.deepEqual({ cost: aed.cost, paid: aed.paid, due: aed.due }, { cost: 500, paid: 0, due: 500 });
+});
+
+test('providerSummary ignores other categories', () => {
+  const rows = providerSummary({ vendorBills: [
+    { category: 'Software', providerKey: 'x', vendor: 'X', amount: 100, currency: 'INR', status: 'Pending' },
+    { category: 'Outsourced services', providerKey: 'pixel', vendor: 'Pixel', amount: 50, currency: 'INR', status: 'Pending' }
+  ] });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].provider, 'Pixel');
+  assert.deepEqual(providerSummary({}), []);
 });

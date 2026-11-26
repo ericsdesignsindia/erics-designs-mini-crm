@@ -1848,3 +1848,11 @@ html body.ea360-interface #app#app .outsourcing-report-table button.linklike { m
 .pipeline-card-panel dt { font-size: 12px; opacity: .7; }
 .pipeline-card-panel dd { margin: 0; overflow-wrap: anywhere; }
 .pipeline-card-panel .pipeline-open-profile { min-height: 44px; width: 100%; }
+
+/* Outsourced section (2026-11-26) */
+.outsourcing-link { margin: 12px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.outsourcing-link .linklike { min-height: 44px; background: none; border: 0; padding: 0 4px; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.outsourced-bill-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--line, rgba(128, 140, 165, .25)); }
+.outsourced-bill-row small { display: block; overflow-wrap: anywhere; }
+.outsourced-bill-row .smallbtn { min-height: 44px; min-width: 44px; }
+.outsourced-summary-table { min-width: 480px; }
