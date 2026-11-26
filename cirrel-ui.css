@@ -1828,3 +1828,23 @@ html body.ea360-interface #app#app .outsourcing-report-table button.linklike { m
 .outsourcing-review { margin: 8px 0 0; color: #b7791f; font-weight: 600; overflow-wrap: anywhere; }
 .outsourcing-review:empty { display: none; }
 .outsourcing-note { display: block; margin-top: 4px; font-size: 12px; color: #b7791f; font-weight: 600; }
+
+/* Compact pipeline (2026-11-26) */
+.compact-pipeline .compact-card { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 44px; padding: 8px 10px; cursor: pointer; }
+.compact-pipeline .compact-name { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.compact-pipeline .compact-amount { font-weight: 700; font-size: 13px; overflow-wrap: anywhere; }
+.compact-pipeline .compact-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; margin-left: auto; }
+.compact-pipeline .compact-status i { width: 8px; height: 8px; border-radius: 50%; background: #8a94a6; display: inline-block; }
+.compact-pipeline .tone-good i { background: #2f9e62; }
+.compact-pipeline .tone-sent i { background: #3b82f6; }
+.compact-pipeline .tone-lead i { background: #b7791f; }
+.compact-pipeline .tone-bad i { background: #d64545; }
+.pipeline-card-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: min(380px, 100vw); padding: 20px 16px; overflow-y: auto; background: var(--panel, #fff); color: inherit; box-shadow: -8px 0 28px rgba(0, 0, 0, .18); }
+.pipeline-card-panel header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pipeline-card-panel h3 { margin: 0; overflow-wrap: anywhere; }
+.pipeline-card-panel .pcp-close { min-width: 44px; min-height: 44px; font-size: 22px; }
+.pipeline-card-panel dl { margin: 16px 0; }
+.pipeline-card-panel .pcp-row { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid rgba(128, 128, 128, .25); }
+.pipeline-card-panel dt { font-size: 12px; opacity: .7; }
+.pipeline-card-panel dd { margin: 0; overflow-wrap: anywhere; }
+.pipeline-card-panel .pipeline-open-profile { min-height: 44px; width: 100%; }
