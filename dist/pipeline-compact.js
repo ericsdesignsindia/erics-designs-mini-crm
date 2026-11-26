@@ -27,7 +27,7 @@
   if (typeof root.pipeline !== 'function' || root.pipeline.compactWrapped) return;
 
   let openId = '';
-  const openProfile = id => `selectedClient='${id}';pipelineDrawerClientId='';view='Clients';render()`;
+  const openProfile = id => `selectedClient='${id}';pipelineDrawerClientId='';pipelineCardClose(true);view='Clients';render()`;
   const row = (label, value) => `<div class="pcp-row"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
 
   function card(item) {
@@ -51,7 +51,7 @@
       rows = row('Project', doc.project || docLabel(doc.type)) + row('Document', `${docLabel(doc.type)} ${doc.number || ''}`.trim()) + row('Status', data.statusText) + row('Amount', data.amountText);
     } else {
       const due = (db.tasks || []).filter(task => task.clientId === client.id && !task.done && task.due).map(task => task.due).sort()[0];
-      rows = row('Stage', item.stage) + row('Contact', [client.phone, client.email].filter(Boolean).join(' · ') || 'Not added') + row('Source', client.source || 'Direct') + row('Next follow-up', due || 'None scheduled');
+      rows = row('Stage', item.stage) + row('Contact', [client.contact, client.phone, client.email].filter(Boolean).join(' · ') || 'Not added') + row('Source', client.source || 'Direct') + row('Next follow-up', due || 'None scheduled');
     }
     return `<aside id="pipelineCardPanel" class="pipeline-card-panel" role="dialog" aria-modal="false" aria-label="${esc(data.title)} details"><header><h3>${esc(data.title)}</h3><button type="button" class="pcp-close" aria-label="Close details" onclick="pipelineCardClose()">&times;</button></header><dl>${rows}</dl><button type="button" class="primary pipeline-open-profile" onclick="${openProfile(client.id)}">Open client profile →</button></aside>`;
   }
@@ -62,9 +62,9 @@
     const close = root.document && root.document.querySelector && root.document.querySelector('#pipelineCardPanel .pcp-close');
     if (close) close.focus();
   };
-  root.pipelineCardClose = () => { openId = ''; render(); };
+  root.pipelineCardClose = skipRender => { openId = ''; if (skipRender !== true) render(); };
   if (root.document && root.document.addEventListener) {
-    root.document.addEventListener('keydown', event => { if (event.key === 'Escape' && openId) root.pipelineCardClose(); });
+    root.document.addEventListener('keydown', event => { if (event.key === 'Escape' && openId && typeof view !== 'undefined' && view === 'Pipeline') root.pipelineCardClose(); });
   }
 
   root.pipeline = function () {

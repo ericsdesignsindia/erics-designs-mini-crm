@@ -118,7 +118,7 @@ test('Ledger view shows overview, search, sortable headers and totals per curren
   assert.ok(html.includes('Acme &lt;Co&gt;') && html.includes('Beta'));
   assert.ok(html.includes('ledger-total-INR') && html.includes('ledger-total-AED'));
   assert.ok(html.includes("crmClientLedger.sort('outstanding')"));
-  assert.ok(html.includes("crmClientLedger.open('c1')"));
+  assert.ok(html.includes("crmClientLedger.open('c1','INR')"));
   assert.ok(!html.includes('Pixel Studio'));
 });
 
@@ -164,4 +164,50 @@ test('pdf file name', () => {
   const { context } = setup('Ledger');
   assert.equal(context.crmClientLedger.pdfFileName('Acme / Co', 'INR', '2026-11-30'), 'Statement Acme Co INR 2026-11-30.pdf');
   assert.equal(context.crmClientLedger.pdfFileName('Beta', 'AED', ''), 'Statement Beta AED 2026-11-26.pdf');
+});
+
+test('AED overview row opens the AED statement, not INR', () => {
+  const { context, app } = setup('Ledger');
+  context.render();
+  assert.ok(app.innerHTML.includes("crmClientLedger.open('c1','AED')"));
+  assert.ok(app.innerHTML.includes("crmClientLedger.open('c1','INR')"));
+  context.crmClientLedger.open('c1', 'AED');
+  assert.equal(context.view, 'Clients');
+  const html = app.children.find(c => c.id === 'clientLedger').innerHTML;
+  assert.ok(html.includes('ED-0002') && html.includes('AED 500.00'));
+  assert.ok(!html.includes('ED-0001'), 'no INR rows');
+  assert.ok(/<option value="AED" selected>/.test(html));
+  // PDF and Word downloads read this same state, so they use AED too.
+  assert.equal(context.crmClientLedger.state().currency, 'AED');
+  assert.equal(context.crmClientLedger.state().clientId, 'c1');
+  context.crmClientLedger.open('c1', 'INR');
+  assert.equal(context.crmClientLedger.state().currency, 'INR');
+  assert.ok(app.children.find(c => c.id === 'clientLedger').innerHTML.includes('ED-0001'));
+});
+
+test('overdue summary says it is as of today', () => {
+  const { context, app } = setup('Clients', 'c1');
+  context.render();
+  assert.ok(app.children.find(c => c.id === 'clientLedger').innerHTML.includes('Overdue as of 2026-11-26:'));
+});
+
+test('overview has a sort select wired to the sort state', () => {
+  const { context, app, overviewBody } = setup('Ledger');
+  context.render();
+  assert.ok(/<select[^>]*id="ledgerSortSelect"[^>]*aria-label="Sort clients by"/.test(app.innerHTML));
+  context.crmClientLedger.sortBy('outstanding:desc');
+  assert.ok(/<option value="outstanding:desc" selected>/.test(overviewBody.innerHTML));
+  context.crmClientLedger.sortBy('bogus:up');
+  assert.ok(/<option value="outstanding:desc" selected>/.test(overviewBody.innerHTML));
+});
+
+test('search reuses the cached overview instead of recomputing', () => {
+  const { context } = setup('Ledger');
+  context.render();
+  let calls = 0;
+  const original = context.crmLedger.overview;
+  context.crmLedger.overview = function () { calls += 1; return original.apply(this, arguments); };
+  context.crmClientLedger.search('b');
+  context.crmClientLedger.search('be');
+  assert.equal(calls, 0);
 });

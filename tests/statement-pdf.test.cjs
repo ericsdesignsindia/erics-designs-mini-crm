@@ -74,3 +74,20 @@ test('AED statement uses AED label', async () => {
   await createStatementPdf({ ...statement, currency: 'AED' }, { ...base, jsPDF: stubJsPdf(record) });
   assert.ok(record.texts.join('\n').includes('AED 15,000.00'));
 });
+
+test('long client name wraps at 90mm and cannot reach the details block', async () => {
+  const record = { texts: [] };
+  const longName = 'Extraordinarily Long Company Name Holdings International Trading LLC Dubaii';
+  assert.equal(longName.length, 75);
+  await createStatementPdf(statement, { ...base, client: { name: longName, address: 'Pune' }, jsPDF: stubJsPdf(record) });
+  const nameLines = record.texts.filter(t => longName.includes(t) && t.length > 5);
+  assert.ok(nameLines.length >= 2, 'name wrapped onto several lines');
+  assert.ok(nameLines.every(t => t.length * 1.9 <= 90), 'each line within 90mm');
+  assert.equal(nameLines.join(' '), longName);
+});
+
+test('overdue line says it is as of the statement date', async () => {
+  const record = { texts: [] };
+  await createStatementPdf(statement, { ...base, jsPDF: stubJsPdf(record) });
+  assert.ok(record.texts.some(t => t.startsWith('Overdue as of 2026-11-26: INR 15,000.00')));
+});

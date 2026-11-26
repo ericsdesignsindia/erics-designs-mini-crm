@@ -175,8 +175,11 @@
   // ----- buttons -----
 
   const jsString = value => String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-  function makeButton(call) {
+  function makeButton(call, source) {
     const button = window.document.createElement('button');
+    const siblingClass = source && typeof source.getAttribute === 'function' ? String(source.getAttribute('class') || '') : '';
+    const wordClass = siblingClass.split(/\s+/).filter(name => name && name !== 'primary').join(' ');
+    if (wordClass) button.className = wordClass;
     button.setAttribute('type', 'button');
     button.setAttribute(MARK, '1');
     button.setAttribute('onclick', call);
@@ -189,7 +192,7 @@
   }
   function addAfter(button, call) {
     if (hasWordNeighbor(button)) return;
-    button.after(makeButton(call));
+    button.after(makeButton(call, button));
   }
 
   function decorate(rootNode) {

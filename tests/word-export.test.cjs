@@ -274,3 +274,11 @@ test('MutationObserver callback decorates buttons inserted after load', () => {
   observers[0]();
   assert.equal(bar.children.length, 2);
 });
+
+test('statement Word button keeps the PDF button classes minus primary', () => {
+  const { context, body } = setup();
+  const bar = body.append(new FakeEl('div'));
+  bar.append(button("crmClientLedger.download('c1')", { class: 'primary ledger-download' }));
+  context.render();
+  assert.equal(bar.children[1].className, 'ledger-download');
+});

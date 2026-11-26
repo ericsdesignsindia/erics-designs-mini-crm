@@ -243,3 +243,23 @@ test('marked paid without payment is flagged under the real status() with a past
   assert.equal(r.totals.balance, 12000);
   assert.deepEqual(r.overdue, { amount: 12000, since: '2026-10-01' });
 });
+
+test('invoice with no project and no items prints just Invoice', () => {
+  const r = clientStatement({ clients: [client], documents: [inv({ project: '', items: [] })] }, 'c1', opts());
+  assert.equal(r.rows[0].details, 'Invoice');
+});
+
+test('overview of 800 clients and 4000 documents runs under 500 ms', () => {
+  const clients = Array.from({ length: 800 }, (_, i) => ({ id: 'c' + i, name: 'Client ' + i }));
+  const documents = Array.from({ length: 4000 }, (_, i) => inv({
+    id: 'd' + i, number: 'ED-' + i, client: { id: 'c' + (i % 800), name: 'Client ' + (i % 800) },
+    items: [{ name: 'x', qty: 1, rate: 100 }], payments: i % 2 ? [{ date: '2026-11-02', amount: 40 }] : []
+  }));
+  const trivial = doc => ({ total: 100, paid: (doc.payments || []).length ? 40 : 0, balance: (doc.payments || []).length ? 60 : 100 });
+  const started = Date.now();
+  const result = overview({ clients, documents }, { today: TODAY, totalsFn: trivial, statusFn });
+  const elapsed = Date.now() - started;
+  assert.equal(result.rows.length, 800);
+  assert.equal(result.totals.INR.invoiced, 400000);
+  assert.ok(elapsed < 500, 'overview took ' + elapsed + ' ms');
+});

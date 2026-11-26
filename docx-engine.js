@@ -482,7 +482,7 @@
     ], gold);
     const od = st.overdue || { amount: 0, since: '' };
     if (num(od.amount) > 0) {
-      body += text('Overdue: ' + money(od.amount) + (od.since ? ' (oldest due ' + od.since + ')' : ''), { bold: true, color: gold, align: 'right', before: 100, after: 60 });
+      body += text('Overdue as of ' + (o.today || '') + ': ' + money(od.amount) + (od.since ? ' (oldest due ' + od.since + ')' : ''), { bold: true, color: gold, align: 'right', before: 100, after: 60 });
     }
     body += footerBlock(profile, business, gold);
     return buildPackage(body, margin, o.logo);

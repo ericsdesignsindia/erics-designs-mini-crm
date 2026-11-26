@@ -20,17 +20,29 @@
   const nameKey = name => String(name == null ? '' : name).trim().toLowerCase();
 
   // Same link rules as the CRM's documentClient(): client.id, then clientId, then name.
-  function resolveClientId(state, doc) {
+  function resolveClientId(state, doc, index) {
     const clients = (state && state.clients) || [];
     const ref = (doc && doc.client) || {};
     const id = ref.id || doc.clientId;
-    if (id && clients.some(c => c.id === id)) return id;
+    if (id && (index ? index.ids.has(id) : clients.some(c => c.id === id))) return id;
     const key = nameKey(ref.name);
     if (key) {
-      const byName = clients.find(c => nameKey(c.name) === key);
+      const byName = index ? index.names.get(key) : clients.find(c => nameKey(c.name) === key);
       if (byName) return byName.id;
     }
     return id || (key ? 'name:' + key : '');
+  }
+
+  // Lookup maps so resolving many documents is not clients x documents.
+  function clientIndex(state) {
+    const ids = new Set();
+    const names = new Map();
+    ((state && state.clients) || []).forEach(c => {
+      ids.add(c.id);
+      const key = nameKey(c.name);
+      if (key && !names.has(key)) names.set(key, c);
+    });
+    return { ids, names };
   }
 
   const isCountedInvoice = (doc, statusFn) => {
@@ -39,8 +51,8 @@
     return s !== 'Draft' && s !== 'Cancelled';
   };
 
-  function clientDocs(state, clientId, statusFn) {
-    const docs = ((state && state.documents) || []).filter(d => resolveClientId(state, d) === clientId);
+  function clientDocs(state, clientId, statusFn, preDocs) {
+    const docs = preDocs || ((state && state.documents) || []).filter(d => resolveClientId(state, d) === clientId);
     return {
       invoices: docs.filter(d => isCountedInvoice(d, statusFn)),
       proformas: docs.filter(d => d.type === 'Proforma')
@@ -65,8 +77,13 @@
     return covered;
   }
 
-  function buildEntries(state, clientId, currency, totalsFn, statusFn, today) {
-    const { invoices: allInvoices, proformas: allProformas } = clientDocs(state, clientId, statusFn);
+  function invoiceDetails(doc) {
+    const what = doc.project || (doc.items && doc.items[0] && doc.items[0].name) || '';
+    return what ? 'Invoice · ' + what : 'Invoice';
+  }
+
+  function buildEntries(state, clientId, currency, totalsFn, statusFn, today, preDocs) {
+    const { invoices: allInvoices, proformas: allProformas } = clientDocs(state, clientId, statusFn, preDocs);
     const invoices = allInvoices.filter(d => currencyOf(d) === currency);
     const proformas = allProformas.filter(d => currencyOf(d) === currency);
     const entries = [];
@@ -80,7 +97,7 @@
       const balance = t.balance !== undefined ? num(t.balance) : total - num(t.paid);
       const entry = {
         date: String(doc.date || ''), documentId: doc.id, number: doc.number || '',
-        details: 'Invoice · ' + (doc.project || (doc.items && doc.items[0] && doc.items[0].name) || ''),
+        details: invoiceDetails(doc),
         charged: total, paid: 0, kind: 'invoice'
       };
       if (doc.due && String(doc.due) < today && balance > EPSILON) {
@@ -152,17 +169,22 @@
     const clients = (state && state.clients) || [];
     const names = new Map(clients.map(c => [c.id, c.name || '']));
     const seen = new Map();
+    // One pass: resolve each document's client once and group the documents by client.
+    const byClient = new Map();
+    const index = clientIndex(state);
     ((state && state.documents) || []).forEach(d => {
-      if (d.type !== 'Invoice' && d.type !== 'Proforma') return;
-      const clientId = resolveClientId(state, d);
+      const clientId = resolveClientId(state, d, index);
       if (!clientId) return;
+      if (!byClient.has(clientId)) byClient.set(clientId, []);
+      byClient.get(clientId).push(d);
+      if (d.type !== 'Invoice' && d.type !== 'Proforma') return;
       const key = clientId + '|' + currencyOf(d);
       if (!seen.has(key)) seen.set(key, { clientId, currency: currencyOf(d), name: names.has(clientId) ? names.get(clientId) : ((d.client && d.client.name) || '') });
     });
     const rows = [];
     const totals = {};
     [...seen.values()].forEach(({ clientId, currency, name }) => {
-      const { entries, overdueAmount } = buildEntries(state, clientId, currency, o.totalsFn, o.statusFn, today);
+      const { entries, overdueAmount } = buildEntries(state, clientId, currency, o.totalsFn, o.statusFn, today, byClient.get(clientId) || []);
       if (!entries.length) return;
       let invoiced = 0;
       let paid = 0;

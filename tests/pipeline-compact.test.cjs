@@ -78,3 +78,32 @@ test('wrapped pipeline renders compact draggable cards with a details panel', ()
   context.pipelineCardClose();
   assert.doesNotMatch(context.pipeline(), /pipelineCardPanel/);
 });
+
+test('open profile clears the panel, Escape acts only on Pipeline, contact shows client.contact', () => {
+  let keydown = null;
+  const lead = { id: 'client-c1', kind: 'client', stage: 'New lead', client: { id: 'c1', name: 'Acme', contact: 'Asha', phone: '555', email: 'a@x.com' } };
+  const context = load({
+    view: 'Pipeline',
+    pipeline() { return 'old'; },
+    pipelineEntries: () => [lead],
+    STAGES: ['New lead'],
+    pageHeader: title => `<header>${title}</header>`,
+    leadScoreMarkup: () => '',
+    db: { tasks: [] },
+    render: () => {},
+    document: { addEventListener: (type, fn) => { if (type === 'keydown') keydown = fn; }, querySelector: () => null }
+  });
+  context.pipelineCardOpen('client-c1');
+  const html = context.pipeline();
+  assert.match(html, /Asha · 555 · a@x\.com/);
+  assert.match(html, /pipelineCardClose\(true\)/);
+  context.pipelineCardClose(true);
+  assert.doesNotMatch(context.pipeline(), /pipelineCardPanel/);
+  context.pipelineCardOpen('client-c1');
+  context.view = 'Clients';
+  keydown({ key: 'Escape' });
+  assert.match(context.pipeline(), /pipelineCardPanel/);
+  context.view = 'Pipeline';
+  keydown({ key: 'Escape' });
+  assert.doesNotMatch(context.pipeline(), /pipelineCardPanel/);
+});

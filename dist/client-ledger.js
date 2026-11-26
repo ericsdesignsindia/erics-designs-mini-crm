@@ -44,6 +44,7 @@
     if (!currencies.length) {
       return '<div class="panel-head"><h3>Ledger</h3></div><p class="sub">No invoices or payments for this client yet.</p>';
     }
+    // open() sets ui.clientId and ui.currency first, so a row's currency survives here.
     if (ui.clientId !== clientId) { ui.clientId = clientId; ui.currency = currencies[0]; ui.from = ''; ui.to = ''; }
     if (!currencies.includes(ui.currency)) ui.currency = currencies[0];
     const st = engine.clientStatement(db, clientId, engineOptions({ currency: ui.currency, from: ui.from, to: ui.to }));
@@ -59,7 +60,7 @@
     });
     if (!st.rows.length) rows.push('<tr><td colspan="6" class="sub">No transactions in this period.</td></tr>');
     const overdue = st.overdue.amount > 0
-      ? `<p class="ledger-overdue-summary">Overdue: <b>${esc(money(st.overdue.amount, cur))}</b>${st.overdue.since ? ` (oldest due ${esc(st.overdue.since)})` : ''}</p>`
+      ? `<p class="ledger-overdue-summary">Overdue as of ${esc(today())}: <b>${esc(money(st.overdue.amount, cur))}</b>${st.overdue.since ? ` (oldest due ${esc(st.overdue.since)})` : ''}</p>`
       : '';
     const options = currencies.map(c => `<option value="${c}"${c === ui.currency ? ' selected' : ''}>${c}</option>`).join('');
     return `<div class="panel-head"><h3>Ledger</h3></div>
@@ -158,6 +159,8 @@
     const needle = overviewUi.search.trim().toLowerCase();
     const sorter = SORTERS[overviewUi.key] || SORTERS.name;
     const sign = overviewUi.dir === 'desc' ? -1 : 1;
+    const sortOptions = COLUMNS.map(([key, label]) => ['asc', 'desc'].map(dir => `<option value="${key}:${dir}"${overviewUi.key === key && overviewUi.dir === dir ? ' selected' : ''}>${esc(label)} (${dir === 'asc' ? 'ascending' : 'descending'})</option>`).join('')).join('');
+    const sortSelect = `<label class="ledger-sort-select">Sort by<select id="ledgerSortSelect" aria-label="Sort clients by" onchange="crmClientLedger.sortBy(this.value)">${sortOptions}</select></label>`;
     const rows = overview.rows
       .filter(r => !needle || r.name.toLowerCase().includes(needle))
       .slice().sort((a, b) => sign * sorter(a, b) || a.name.localeCompare(b.name) || a.currency.localeCompare(b.currency));
@@ -167,7 +170,7 @@
       const arrow = active ? (overviewUi.dir === 'desc' ? ' ▼' : ' ▲') : '';
       return `<th aria-sort="${active ? (overviewUi.dir === 'desc' ? 'descending' : 'ascending') : 'none'}"><button type="button" class="linklike ledger-sort" onclick="crmClientLedger.sort('${key}')">${esc(label)}${arrow}</button></th>`;
     }).join('');
-    const body = rows.map(r => `<tr class="ledger-row" tabindex="0" role="button" aria-label="Open statement for ${esc(r.name)} ${esc(r.currency)}" onclick="crmClientLedger.open('${esc(r.clientId)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();crmClientLedger.open('${esc(r.clientId)}')}">
+    const body = rows.map(r => `<tr class="ledger-row" tabindex="0" role="button" aria-label="Open statement for ${esc(r.name)} ${esc(r.currency)}" onclick="crmClientLedger.open('${esc(r.clientId)}','${esc(r.currency)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();crmClientLedger.open('${esc(r.clientId)}','${esc(r.currency)}')}">
         <td data-label="Client">${esc(r.name)}</td>
         <td data-label="Currency">${esc(r.currency)}</td>
         <td data-label="Invoiced" class="num">${esc(money(r.invoiced, r.currency))}</td>
@@ -176,7 +179,7 @@
         <td data-label="Overdue" class="num${r.overdue > 0 ? ' is-overdue' : ''}">${esc(money(r.overdue, r.currency))}</td>
         <td data-label="Last payment">${esc(r.lastPayment || '—')}</td>
       </tr>`).join('') || '<tr><td colspan="7" class="sub">No clients match your search.</td></tr>';
-    return `<div class="outsourcing-report-scroll"><table class="outsourcing-report-table ledger-table ledger-overview-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+    return `${sortSelect}<div class="outsourcing-report-scroll"><table class="outsourcing-report-table ledger-table ledger-overview-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
   function totalsHtml(overview) {
@@ -187,8 +190,14 @@
     return cards.length ? `<div class="ledger-totals-grid">${cards.join('')}</div>` : '';
   }
 
+  // The overview is computed once per page render and reused while the owner
+  // types in the search box or changes the sort (the data does not change then).
+  let overviewCache = null;
+  const currentOverview = () => overviewCache || (overviewCache = engine.overview(db, engineOptions({})));
+
   function pageHtml() {
-    const overview = engine.overview(db, engineOptions({}));
+    overviewCache = null;
+    const overview = currentOverview();
     return pageHeader('Client ledger.', '', 'What every client has been charged, has paid and still owes. Each currency is shown separately.')
       + `<section class="panel ledger-overview">${totalsHtml(overview)}
         <label class="ledger-search">Search clients<input type="search" id="ledgerSearch" value="${esc(overviewUi.search)}" placeholder="Client name" aria-label="Search clients" oninput="crmClientLedger.search(this.value)"></label>
@@ -198,7 +207,7 @@
   function refreshOverview() {
     const body = document.getElementById('ledgerOverviewBody');
     if (!body) { if (typeof render === 'function') render(); return; }
-    body.innerHTML = tableHtml(engine.overview(db, engineOptions({})));
+    body.innerHTML = tableHtml(currentOverview());
   }
 
   function search(value) { overviewUi.search = String(value || ''); refreshOverview(); }
@@ -209,7 +218,17 @@
     refreshOverview();
   }
 
-  function open(clientId) {
+  function sortBy(value) {
+    const [key, dir] = String(value || '').split(':');
+    if (!SORTERS[key] || (dir !== 'asc' && dir !== 'desc')) return;
+    overviewUi.key = key; overviewUi.dir = dir;
+    refreshOverview();
+  }
+
+  function open(clientId, currency) {
+    ui.clientId = clientId;
+    ui.currency = currency === 'AED' ? 'AED' : 'INR';
+    ui.from = ''; ui.to = '';
     selectedClient = clientId;
     view = 'Clients';
     draft = null;
@@ -248,7 +267,7 @@
     addNavButton();
   });
 
-  window.crmClientLedger = { open, set, search, sort, download, pdfFileName, state: () => ({ clientId: ui.clientId, currency: ui.currency, from: ui.from, to: ui.to }) };
+  window.crmClientLedger = { open, set, search, sort, sortBy, download, pdfFileName, state: () => ({ clientId: ui.clientId, currency: ui.currency, from: ui.from, to: ui.to }) };
 
   if (typeof window.render === 'function') {
     const renderBeforeLedger = window.render;

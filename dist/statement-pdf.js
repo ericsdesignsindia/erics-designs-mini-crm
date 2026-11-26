@@ -67,13 +67,17 @@
     y = 55; rule(y); y += 13;
     text('STATEMENT FOR', margin, y, 8.5, 'bold', 'left', gold);
     text('DETAILS', right, y, 8.5, 'bold', 'right', gold);
-    text(client.name || '-', margin, y + 12, 11, 'bold');
-    [client.contact, client.address, client.phone].filter(Boolean).forEach((v, i) => {
-      pdf.splitTextToSize(clean(v), 80).slice(0, 2).forEach((l, j) => text(l, margin, y + 18 + (i * 5) + (j * 4), 9));
+    const nameLines = pdf.splitTextToSize(clean(client.name || '-'), 90).slice(0, 3);
+    nameLines.forEach((l, i) => text(l, margin, y + 12 + i * 5, 11, 'bold'));
+    const nameExtra = (nameLines.length - 1) * 5;
+    let detailY = y + 18 + nameExtra;
+    [client.contact, client.address, client.phone].filter(Boolean).forEach(v => {
+      pdf.splitTextToSize(clean(v), 80).slice(0, 2).forEach(l => { text(l, margin, detailY, 9); detailY += 4; });
+      detailY += 1;
     });
     const period = o.from || o.to ? (o.from || 'Start') + ' to ' + (o.to || o.today || 'today') : 'All dates';
     [['Statement date', o.today || ''], ['Period', period], ['Currency', currency]].forEach(([k, v], i) => text(k + ': ' + v, right, y + 12 + i * 5, 9, 'normal', 'right'));
-    y += 40;
+    y += 40 + nameExtra;
 
     const cols = {
       date: margin + 2, doc: margin + 22, details: margin + 46,
@@ -128,7 +132,7 @@
     text('Total balance due', 135, y + 1, 9, 'bold'); text(money(totals.balance), right, y + 1, 9, 'bold', 'right'); y += 9;
     const od = st.overdue || { amount: 0, since: '' };
     if (num(od.amount) > 0) {
-      text('Overdue: ' + money(od.amount) + (od.since ? ' (oldest due ' + od.since + ')' : ''), right, y, 8.5, 'bold', 'right', gold);
+      text('Overdue as of ' + (o.today || '') + ': ' + money(od.amount) + (od.since ? ' (oldest due ' + od.since + ')' : ''), right, y, 8.5, 'bold', 'right', gold);
       y += 6;
     }
 

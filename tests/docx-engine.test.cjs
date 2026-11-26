@@ -221,7 +221,7 @@ test('statement docx', () => {
   assert.ok(xml.includes('STATEMENT OF ACCOUNT') && xml.includes('STATEMENT FOR') && xml.includes('Daylybody'));
   assert.ok(xml.includes('Opening balance') && xml.includes('INR 2,500.00'));
   assert.ok(xml.includes('ED-0080') && xml.includes('INR 12,000.00') && xml.includes('INR 5,000.00') && xml.includes('INR 9,500.00'));
-  assert.ok(xml.includes('(overdue)') && xml.includes('Overdue: INR 9,500.00') && xml.includes('2026-11-15'));
+  assert.ok(xml.includes('(overdue)') && xml.includes('Overdue as of 2026-11-26: INR 9,500.00') && xml.includes('2026-11-15'));
   assert.ok(xml.includes('Total charged') && xml.includes('Total balance due'));
   assert.ok(xml.includes('2026-11-01 to 2026-11-26'));
   assert.ok(!xml.includes('Marked paid'), 'row.note is internal');
