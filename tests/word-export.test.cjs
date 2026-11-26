@@ -43,7 +43,7 @@ function button(onclick, extra = {}) {
 }
 
 function setup(over = {}) {
-  const toasts = [], saved = [], blobs = [], urls = [];
+  const observers = [], toasts = [], saved = [], blobs = [], urls = [];
   const body = new FakeEl('body');
   const doc = {
     body,
@@ -72,7 +72,8 @@ function setup(over = {}) {
     fetch: async () => ({ ok: false }),
     Blob: class { constructor(parts, opts) { this.parts = parts; this.type = opts && opts.type; blobs.push(this); } },
     URL: { createObjectURL: b => { urls.push(b); return 'blob:x'; }, revokeObjectURL() {} },
-    setTimeout: () => 0,
+    setTimeout: fn => { fn(); return 0; },
+    MutationObserver: class { constructor(cb) { observers.push(cb); } observe() {} },
     Uint8Array, Promise, TextEncoder, Math, Date, String, Number, Array, Object, JSON,
     document: doc,
     previewDoc: null, view: 'Clients', draft: null, selectedClient: null, HORIZONTAL_MORE_SECTIONS: [], HORIZONTAL_MORE_GROUPS: [{ items: [] }, { items: [] }],
@@ -83,7 +84,7 @@ function setup(over = {}) {
   const renders = [];
   vm.createContext(context);
   ['docx-engine.js', 'ledger-engine.js', 'client-ledger.js', 'word-export.js'].forEach(f => vm.runInContext(read(f), context));
-  return { context, body, toasts, saved, blobs, renders };
+  return { context, body, toasts, saved, blobs, renders, observers };
 }
 
 const onclickOf = el => el.getAttribute('onclick');
@@ -212,4 +213,64 @@ test('file name helper strips forbidden characters', () => {
   const { context } = setup();
   assert.equal(context.crmWordExport.fileName('A\\B/C', 'x:y*z?"<>|w'), 'A B C x y z w.docx');
   assert.equal(context.crmWordExport.fileName('', ''), 'Document.docx');
+});
+
+function previewButton(title) {
+  const b = button('', { id: 'nativePreviewDownload' });
+  b.closest = () => ({ querySelector: () => ({ textContent: title }) });
+  return b;
+}
+const xmlText = blob => Buffer.from(blob.parts[0]).toString('latin1');
+
+test('draft preview Word button exports the live preview, not the stale saved copy', async () => {
+  const { context, body, blobs } = setup();
+  const saved = context.db.documents.find(d => d.id === 'q1');
+  saved.items[0].rate = 1000;
+  context.previewDoc = { ...JSON.parse(JSON.stringify(saved)), items: [{ name: 'Site', qty: 1, rate: 2500 }] };
+  const bar = body.append(new FakeEl('div'));
+  bar.append(previewButton('Quotation preview'));
+  context.render();
+  assert.equal(onclickOf(bar.children[1]), "downloadDocumentWord('q1', true)");
+  await context.downloadDocumentWord('q1', true);
+  assert.ok(xmlText(blobs[0]).includes('2,500'));
+  assert.ok(!xmlText(blobs[0]).includes('1,000'));
+  // Without the preview flag the saved copy is exported.
+  await context.downloadDocumentWord('q1');
+  assert.ok(xmlText(blobs[1]).includes('1,000'));
+});
+
+test('preview button detects document vs payment receipt', () => {
+  const { context, body } = setup();
+  context.previewDoc = { id: 'i1', type: 'Invoice', payments: [{ amount: 1 }] };
+  const doc = body.append(new FakeEl('div')), rec = body.append(new FakeEl('div'));
+  doc.append(previewButton('Invoice preview'));
+  rec.append(previewButton('Payment receipt preview'));
+  context.render();
+  assert.equal(onclickOf(doc.children[1]), "downloadDocumentWord('i1', true)");
+  assert.equal(onclickOf(rec.children[1]), "downloadReceiptWord('i1')");
+});
+
+test('non-matching download buttons get no Word button', () => {
+  const { context, body } = setup();
+  const bar = body.append(new FakeEl('div'));
+  bar.append(button("downloadTransactionReceipt('t1')"));
+  bar.append(button("processShare('i1','download',0)"));
+  bar.append(button("downloadPreviewPdf()"));
+  bar.append(button('', { class: 'primary' }));
+  context.render();
+  assert.equal(bar.children.length, 4);
+  assert.ok(bar.children.every(c => !c.getAttribute('data-word-export')));
+});
+
+test('MutationObserver callback decorates buttons inserted after load', () => {
+  const { context, body, observers } = setup();
+  assert.equal(observers.length, 1);
+  const bar = body.append(new FakeEl('div'));
+  bar.append(button("downloadDocumentPdf('q1')"));
+  assert.equal(bar.children.length, 1);
+  observers[0]();
+  assert.equal(bar.children.length, 2);
+  assert.equal(onclickOf(bar.children[1]), "downloadDocumentWord('q1')");
+  observers[0]();
+  assert.equal(bar.children.length, 2);
 });

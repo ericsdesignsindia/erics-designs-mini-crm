@@ -101,14 +101,15 @@
   }
   const livePreview = () => (typeof previewDoc !== 'undefined' && previewDoc) || null;
 
-  async function downloadDocumentWord(id) {
+  // usePreview: the live preview button exports what the preview shows (a draft may hold unsaved edits).
+  async function downloadDocumentWord(id, usePreview) {
     try {
-      let record = findDoc(id);
       const preview = livePreview();
+      let record = usePreview && preview && preview.id === id ? preview : findDoc(id);
       if (!record && preview && preview.id === id) record = preview;
       if (!record) { say('Document not found.'); return; }
       if (!beforeAction()) return;
-      record = findDoc(id) || record;
+      if (!(usePreview && record === preview)) record = findDoc(id) || record;
       say('Creating Word file…');
       const type = typeOf(record.type);
       const logo = await loadLogo(DOC_LOGO);
@@ -207,7 +208,7 @@
         const dialog = button.closest ? button.closest('dialog') : null;
         const title = dialog && dialog.querySelector ? dialog.querySelector('strong') : null;
         const receipt = /payment receipt/i.test((title && title.textContent) || '');
-        addAfter(button, `${receipt ? 'downloadReceiptWord' : 'downloadDocumentWord'}('${jsString(preview.id)}')`);
+        addAfter(button, receipt ? `downloadReceiptWord('${jsString(preview.id)}')` : `downloadDocumentWord('${jsString(preview.id)}', true)`);
         return;
       }
       if (button.classList && button.classList.contains('ledger-download')) {
