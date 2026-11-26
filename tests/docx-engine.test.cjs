@@ -108,35 +108,72 @@ test('invoice docx has values', () => {
   assert.ok(xml.includes('Daylybody'));
   assert.ok(xml.includes('Logo design'));
   assert.ok(xml.includes('Three concepts'));
-  assert.ok(xml.includes('BILL TO') && xml.includes('SERVICES PROVIDED') && xml.includes('Issue date') && xml.includes('Due date'));
+  assert.ok(xml.includes('BILL TO') && xml.includes('SERVICES PROVIDED') && xml.includes('Date of issue') && xml.includes('Due date'));
   assert.ok(xml.includes('<w:tbl>'), 'real table');
   assert.ok(xml.includes('w:w="11906"') && xml.includes('w:h="16838"'), 'A4');
   // 15000 + 18% = 17700; paid 3000; balance 14700
   assert.ok(xml.includes('INR 17,700.00'), 'total');
   assert.ok(xml.includes('INR 3,000.00') && xml.includes('INR 14,700.00'));
-  assert.ok(xml.includes('BALANCE DUE'));
-  assert.ok(xml.includes('NOTES &amp; PAYMENT TERMS') && xml.includes('Pay within 14 days.'));
-  assert.ok(xml.includes('PAYMENT DETAILS') && xml.includes('1234567890') && xml.includes('eric@upi'));
-  assert.ok(!xml.includes('Account holder: undefined'));
+  assert.ok(xml.includes('BALANCE DUE') && xml.includes('TOTAL DUE'));
+  assert.ok(xml.includes('TERMS &amp; CONDITIONS') && xml.includes('Pay within 14 days.'));
+  assert.ok(xml.includes('PAYMENT DETAILS') && xml.includes('Account Number: 1234567890') && xml.includes('eric@upi'));
+  assert.ok(!xml.includes('undefined'));
   for (const n of xmlParts(parts)) assertWellFormed(n, parts[n].toString('utf8'));
 });
 
-test('quotation, proforma and receipt labels', () => {
-  const q = readZip(documentDocx(record({ type: 'Quotation' }), 'Quotation', { totalsFn, profile: { ...profile, title: 'QUOTATION' } }));
-  const qx = q['word/document.xml'].toString('utf8');
-  assert.ok(qx.includes('PREPARED FOR') && qx.includes('SERVICES QUOTED') && qx.includes('Valid until') && qx.includes('QUOTATION'));
-  assert.ok(!qx.includes('BALANCE DUE'));
-  const p = readZip(documentDocx(record({ type: 'Proforma' }), 'Proforma', { totalsFn, profile: { ...profile, title: 'PROFORMA INVOICE' } }));
-  const px = p['word/document.xml'].toString('utf8');
-  assert.ok(px.includes('CUSTOMER') && px.includes('SERVICES TO BE PROVIDED') && px.includes('NOT A FINAL TAX INVOICE') && px.includes('PROFORMA TERMS'));
-  const r = readZip(documentDocx(record(), 'Receipt', { totalsFn, profile: { ...profile, title: 'PAYMENT RECEIPT' } }));
-  const rx = r['word/document.xml'].toString('utf8');
-  assert.ok(rx.includes('PAYMENT RECEIPT') && rx.includes('RECEIVED FROM') && rx.includes('PAYMENTS RECEIVED') && rx.includes('UPI-77') && rx.includes('ED-0080 RECEIPT'));
-  assert.ok(rx.includes('PAYMENT RECEIVED') && rx.includes('INR 3,000.00'));
-  assert.ok(!rx.includes('Logo design'), 'receipt lists payments, not services');
-  const v = readZip(documentDocx(record({ receiptKind: 'Payment voucher', payments: [{ date: '2026-11-05', amount: 500, info: 'Printing', method: 'Cash' }] }), 'Receipt', { totalsFn, profile }));
-  const vx = v['word/document.xml'].toString('utf8');
-  assert.ok(vx.includes('PAYMENT VOUCHER') && vx.includes('PAID TO') && vx.includes('PAYMENTS MADE') && vx.includes('Printing'));
+test('quotation, proforma and receipt labels (live pdf-engine layout)', () => {
+  const part = (rec, type) => readZip(documentDocx(rec, type, { totalsFn, profile }))['word/document.xml'].toString('utf8');
+  const qx = part(record({ type: 'Quotation', items: [{ name: 'Logo', description: 'd', qty: 1, rate: 100, rateText: '₹100 onwards' }] }), 'Quotation');
+  assert.ok(qx.includes('QUOTATION DETAILS') && qx.includes('SERVICES QUOTED') && qx.includes('VALID UNTIL') && qx.includes('>QUOTATION<') && qx.includes('PRICE'));
+  assert.ok(qx.includes('Tailored services are provided on request') && qx.includes('INR 100 onwards'));
+  assert.ok(!qx.includes('BALANCE DUE') && !qx.includes('TOTAL DUE') && !qx.includes('PAYMENT DETAILS'));
+  assert.ok(qx.includes('Times New Roman'));
+  const px = part(record({ type: 'Proforma' }), 'Proforma');
+  assert.ok(px.includes('>PROFORMA INVOICE<') && px.includes('BILL TO') && px.includes('SERVICES TO BE PROVIDED') && px.includes('SERVICE DESCRIPTION') && px.includes('PAYMENT DETAILS'));
+  assert.ok(!px.includes('NOT A FINAL TAX INVOICE') && !px.includes('>QTY<') && !px.includes('TOTAL DUE'));
+  const rx = part(record(), 'Receipt');
+  assert.ok(rx.includes('PAYMENT RECEIPT') && rx.includes('RECEIVED FROM') && rx.includes('PAYMENTS RECEIVED') && rx.includes('UPI-77') && rx.includes('ED-0080 RECEIPT') && rx.includes('RECEIPT NOTES'));
+  assert.ok(rx.includes('PAYMENT RECEIVED') && rx.includes('INR 3,000.00') && rx.includes('CLIENT  Daylybody'));
+  assert.ok(!rx.includes('Logo design') && !rx.includes('PAYMENT DETAILS') && !rx.includes('Pay within 14 days.'));
+  const vx = part(record({ receiptKind: 'Payment voucher', payments: [{ date: '2026-11-05', amount: 500, info: 'Printing', method: 'Cash' }] }), 'Receipt');
+  assert.ok(vx.includes('PAYMENT VOUCHER') && vx.includes('PAID TO') && vx.includes('PAYMENTS MADE') && vx.includes('Printing') && vx.includes('PAYEE  Daylybody') && vx.includes('VOUCHER NOTES') && vx.includes('PAYMENT MADE'));
+});
+
+test('invoice titles and totals follow the live pdf', () => {
+  const part = rec => readZip(documentDocx(rec, 'Invoice', { totalsFn, profile }))['word/document.xml'].toString('utf8');
+  assert.ok(part(record()).includes('>INVOICE<'));
+  const bal = part(record({ billingMode: 'service-wise', discount: 10 }));
+  assert.ok(bal.includes('>BALANCE INVOICE<'));
+  // subtotal 15000, discount 10% = 1500 shown as INR -1,500.00, tax 18% of 13500 = 2430, total 15930
+  assert.ok(bal.includes('Discount') && bal.includes('INR -1,500.00') && bal.includes('INR 15,930.00') && bal.includes('GST / tax (18%)'));
+  const unpaid = part(record({ payments: [] }));
+  assert.ok(unpaid.includes('TOTAL DUE') && !unpaid.includes('BALANCE DUE'));
+  assert.ok(part(record({ status: 'Cancelled' })).includes('CANCELLED'));
+});
+
+test('proforma advance rows', () => {
+  const part = rec => readZip(documentDocx(rec, 'Proforma', { totalsFn, profile }))['word/document.xml'].toString('utf8');
+  // default advance is 50% of the project total (15000 + 18% = 17700)
+  const def = part(record({ payments: [] }));
+  assert.ok(def.includes('TOTAL PROJECT VALUE') && def.includes('INR 17,700.00') && def.includes('ADVANCE AMOUNT REQUIRED') && def.includes('INR 8,850.00'));
+  // line advance amounts
+  const line = part(record({ payments: [], items: [{ name: 'A', qty: 1, rate: 10000, proformaAmount: 2000 }, { name: 'B', qty: 1, rate: 5000, proformaAmount: 1000 }] }));
+  assert.ok(line.includes('INR 3,000.00') && line.includes('INR 17,700.00'));
+  // explicit advance wins
+  const explicit = part(record({ payments: [], advanceAmount: 5000 }));
+  assert.ok(explicit.includes('INR 5,000.00') && !explicit.includes('INR 8,850.00'));
+});
+
+test('gstin, email and bank block behaviour', () => {
+  const x = readZip(documentDocx(record({ business: { ...business, gstin: '32ABCDE1234F1Z5', tagline: 'Our tagline' }, client: { name: 'C', email: 'c@x.com', gstin: '29ZZZZZ9999Z1Z9', phone: '1', address: 'Addr', contact: 'Asha' } }), 'Invoice', { totalsFn, profile }))['word/document.xml'].toString('utf8');
+  assert.ok(x.includes('GSTIN: 32ABCDE1234F1Z5') && x.includes('GSTIN  29ZZZZZ9999Z1Z9') && x.includes('EMAIL  c@x.com') && x.includes('Our tagline'));
+  assert.ok(x.includes('hello@example.com'));
+  assert.ok(x.includes('Account Number: 1234567890') && x.includes('UPI ID: eric@upi'));
+  // missing fields use the same defaults as the PDF; an empty string hides a line
+  const d = readZip(documentDocx(record({ business: { name: 'E' } }), 'Invoice', { totalsFn, profile }))['word/document.xml'].toString('utf8');
+  assert.ok(d.includes('Account Holder: ERIC RODGERS') && d.includes('IFSC: HDFC0000682'));
+  const h = readZip(documentDocx(record({ business: { name: 'E', upi: '' } }), 'Invoice', { totalsFn, profile }))['word/document.xml'].toString('utf8');
+  assert.ok(!h.includes('UPI ID'));
 });
 
 test('escapes xml', () => {

@@ -5,12 +5,12 @@
  * Builds minimal WordprocessingML packages in a stored (uncompressed) ZIP so the
  * owner can open and edit client documents in Microsoft Word.
  *
- * Content mirrors the PDFs: labels and sections of createNativeDocumentPdf (crm.js)
- * for Quotation / Proforma / Invoice, the receipt layout of createPaymentReceiptPdf
- * (pdf-engine.js) for Receipt, and statement-pdf.js for the statement. Money uses the
- * same INR / AED labels as the PDFs. Client-facing only: line items read name,
- * description, qty, rate and rateText and nothing else (no provider, cost, commission,
- * internal notes, staff names); statement rows never print row.note.
+ * Content mirrors the LIVE PDFs: pdf-engine.js buildPdf for Quotation / Proforma / Invoice / Receipt
+ * (it replaces crm.js createNativeDocumentPdf at runtime; totals are computed as buildPdf does, so
+ * totalsFn is accepted but unused) and statement-pdf.js for the statement. Documents use a serif
+ * (Times New Roman), the statement keeps the letterhead look. Client-facing only: line items read
+ * name, description, qty, rate, rateText and proformaAmount only (no provider, cost, commission,
+ * internal notes, staff names); statement rows never print row.note. The payment QR is not embedded.
  *
  *   zip(files)                                  -> Uint8Array
  *   documentDocx(record, type, {totalsFn, statusFn, profile, logo}) -> Uint8Array
@@ -19,6 +19,7 @@
  */
 (function (root) {
   const num = v => Number(v) || 0;
+  let FONT = 'Calibri'; // set per build (synchronous, single package at a time)
   const utf8 = s => new TextEncoder().encode(s);
 
   // ---------- ZIP (stored) ----------
@@ -98,7 +99,7 @@
   function run(t, o) {
     const x = o || {};
     const sz = Math.round((x.size || 9.5) * 2);
-    const props = '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>'
+    const props = '<w:rFonts w:ascii="' + FONT + '" w:hAnsi="' + FONT + '" w:cs="' + FONT + '"/>'
       + (x.bold ? '<w:b/>' : '') + (x.italic ? '<w:i/>' : '')
       + '<w:color w:val="' + (x.color || INK) + '"/>'
       + '<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/>';
@@ -242,8 +243,8 @@
       + terms.map(t => text('— ' + t.replace(/^[•-]\s*/, ''), { size: 8.5, color: MUTED, indent: 140, after: 40 })).join('');
   }
 
-  function totalsTable(width, rows, gold) {
-    const labelW = Math.round(width * 0.32), valueW = Math.round(width * 0.24), gap = width - labelW - valueW;
+  function totalsTable(width, rows, gold, labelFrac) {
+    const labelW = Math.round(width * (labelFrac || 0.32)), valueW = Math.round(width * 0.24), gap = width - labelW - valueW;
     return table([gap, labelW, valueW], rows.map(r => ({
       cells: [
         { w: gap, paras: para('', { after: 0 }) },
@@ -277,110 +278,161 @@
   const rupeeClean = v => String(v == null ? '' : v).replace(/₹/g, 'INR ');
 
   // ---------- documents ----------
+  // Mirrors pdf-engine.js buildPdf (the live PDF: crm.js createNativeDocumentPdf is replaced at runtime).
+  const PDF_FORMAT = {
+    Quotation: { title: 'QUOTATION', payment: false },
+    Invoice: { title: 'INVOICE', payment: true },
+    Proforma: { title: 'PROFORMA INVOICE', payment: true },
+    Receipt: { title: 'PAYMENT RECEIPT', payment: false }
+  };
+  const PDF_GOLD = '997333', PDF_INK = '201D1A', PDF_MUTED = '696357', PDF_RULE = 'C6B9A5';
+
   function documentDocx(record, type, options) {
     const doc = record || {};
     const o = options || {};
-    const kind = type === 'Final Invoice' ? 'Invoice' : (['Quotation', 'Proforma', 'Invoice', 'Receipt'].includes(type) ? type : 'Quotation');
-    const profile = { ...DEFAULT_PROFILE, ...(o.profile || {}) };
-    const { margin, width } = layout(profile);
-    const gold = hex(profile.accentColor, 'BE9D4E');
-    const tableColor = hex(profile.tableColor, '1F2B1B');
-    const business = doc.business || {};
+    const kind = type === 'Final Invoice' ? 'Invoice' : (PDF_FORMAT[type] ? type : 'Quotation');
+    const f = PDF_FORMAT[kind];
+    const { margin, width } = layout({ margin: 18 });
+    const b = doc.business || {};
     const client = doc.client || {};
-    const currency = doc.currency === 'AED' ? 'AED' : 'INR';
-    const { fmt, money } = moneyFor(currency);
-    const receipt = kind === 'Receipt', invoice = kind === 'Invoice', proforma = kind === 'Proforma';
+    const quote = kind === 'Quotation', receipt = kind === 'Receipt', invoice = kind === 'Invoice', proforma = kind === 'Proforma';
     const voucher = receipt && doc.receiptKind === 'Payment voucher';
-    const totalsFn = typeof o.totalsFn === 'function' ? o.totalsFn : () => ({});
-    const state = typeof o.statusFn === 'function' ? o.statusFn(doc) : doc.status;
-    const stateLabel = state === 'Draft' ? 'DRAFT' : state === 'Cancelled' ? 'CANCELLED' : '';
+    const cur = doc.currency || 'INR';
+    // buildPdf money(): "<currency> <en-IN number>", negative as "INR -500.00"
+    const money = v => cur + ' ' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    FONT = 'Times New Roman';
 
-    const defaultTitle = receipt ? (voucher ? 'PAYMENT VOUCHER' : 'PAYMENT RECEIPT') : invoice ? 'INVOICE' : proforma ? 'PROFORMA INVOICE' : 'QUOTATION';
-    const title = receipt ? defaultTitle : (profile.title || defaultTitle);
+    const title = receipt && voucher ? 'PAYMENT VOUCHER' : (invoice && doc.billingMode === 'service-wise' ? 'BALANCE INVOICE' : f.title);
     const baseNumber = String(doc.number || '');
     const suffix = voucher ? ' VOUCHER' : ' RECEIPT';
-    const number = receipt ? (baseNumber.endsWith(suffix) ? baseNumber : baseNumber + suffix) : baseNumber;
+    const number = receipt && baseNumber && !baseNumber.endsWith(suffix) ? baseNumber + suffix : baseNumber;
+    const textOf = (t, x) => text(t, { color: PDF_INK, ...x });
 
-    const clientHeading = receipt ? (voucher ? 'PAID TO' : 'RECEIVED FROM') : invoice ? 'BILL TO' : proforma ? 'CUSTOMER' : 'PREPARED FOR';
-    const serviceHeading = receipt ? (voucher ? 'PAYMENTS MADE' : 'PAYMENTS RECEIVED') : invoice ? 'SERVICES PROVIDED' : proforma ? 'SERVICES TO BE PROVIDED' : 'SERVICES QUOTED';
-    const primaryDateLabel = invoice ? 'Issue date' : proforma ? 'Proforma date' : 'Prepared date';
-    const dueDateLabel = invoice ? 'Due date' : proforma ? 'Payment due' : 'Valid until';
-    const termsHeading = receipt ? (voucher ? 'VOUCHER NOTES' : 'RECEIPT NOTES') : invoice ? 'NOTES & PAYMENT TERMS' : proforma ? 'PROFORMA TERMS' : 'TERMS & CONDITIONS';
-
-    const titleLines = [{ text: title, bold: true, size: 17 }, { text: number + (stateLabel ? ' · ' + stateLabel : ''), size: 8.5, color: MUTED }];
-    if (proforma) titleLines.push({ text: 'NOT A FINAL TAX INVOICE', bold: true, size: 7.5, color: gold });
-    if (invoice) titleLines.push({ text: 'PAYMENT STATUS · ' + String(state || 'Draft').toUpperCase(), bold: true, size: 7.5, color: gold });
-
-    let body = headerBlock(width, { logo: o.logo, businessName: business.name || "Eric's Designs", titleLines, gold });
-
-    const leftParas = text(clientHeading, { bold: true, size: 8.5, color: gold, after: 80 })
-      + text(client.name || '—', { bold: true, size: 11, after: 40 })
-      + [client.contact, client.address, client.phone].filter(Boolean).map(v => text(v, { after: 20 })).join('');
-    const detailRows = receipt
-      ? [[voucher ? 'Voucher date' : 'Receipt date', doc.date || '—'], ['Invoice', baseNumber || '—'], ['Currency', currency]]
-      : [[primaryDateLabel, doc.date || '—'], [dueDateLabel, doc.due || '—'], [proforma ? 'Reference project' : 'Project', doc.project || '—'], ['Currency', currency]];
-    const rightParas = text(proforma || voucher ? 'PAYMENT DETAILS' : receipt ? 'PAYMENT SUMMARY' : 'DETAILS', { bold: true, size: 8.5, color: gold, align: 'right', after: 80 })
-      + detailRows.map(([k, v]) => text(k + ': ' + v, { align: 'right', after: 20 })).join('');
-    body += twoCol(width, leftParas, rightParas);
-    body += sectionHeading(serviceHeading, gold, 240);
-
-    if (receipt) {
-      const payments = doc.payments || [];
-      const widths = voucher
-        ? [Math.round(width * 0.18), Math.round(width * 0.32), Math.round(width * 0.25), 0]
-        : [Math.round(width * 0.2), Math.round(width * 0.5), 0];
-      widths[widths.length - 1] = width - widths.slice(0, -1).reduce((a, b) => a + b, 0);
-      const headers = voucher ? ['DATE', 'INFO', 'METHOD', 'AMOUNT'] : ['DATE', 'REFERENCE / METHOD', 'AMOUNT'];
-      const aligns = voucher ? ['left', 'left', 'left', 'right'] : ['left', 'left', 'right'];
-      const rows = payments.length
-        ? payments.map(p => (voucher
-          ? [p.date || '-', p.info || 'Payment made', p.method || p.reference || '—', money(p.amount)]
-          : [p.date || '-', p.reference || p.method || 'Payment received', money(p.amount)]))
-        : [headers.map((_, i) => (i === 1 ? 'No payments recorded.' : ''))];
-      body += dataTable(widths, headers, aligns, rows, tableColor);
-      const paid = payments.reduce((a, p) => a + num(p.amount), 0);
-      body += para('', { after: 60 }) + totalsTable(width, [{ label: voucher ? 'PAYMENT MADE' : 'PAYMENT RECEIVED', value: money(paid), strong: true }], gold);
+    // header
+    const bizName = String(b.name || "Eric's Designs").toUpperCase();
+    const tagline = b.tagline || (quote ? 'Creative & Digital Marketing Agency' : 'Marketing & Creative Design Studio');
+    let body;
+    if (quote) {
+      body = (hasLogo(o.logo) ? para(logoXml(o.logo), { align: 'right', after: 0 }) : '')
+        + textOf(bizName, { bold: true, size: 16, after: 20 })
+        + textOf(tagline, { italic: true, size: 9, color: PDF_MUTED, after: 120 })
+        + textOf(title, { bold: true, size: 22, color: PDF_GOLD, after: 40, borderBottom: PDF_RULE });
     } else {
-      const wNo = 560, wQty = 900, wRate = 1500, wAmt = 1600;
-      const wDesc = width - wNo - wQty - wRate - wAmt;
-      const rows = (doc.items || []).map((it, i) => [
-        String(i + 1),
-        { paras: text(it.name || '', { bold: true, size: 9, after: 20 }) + (it.description ? text(it.description, { size: 8, color: MUTED, after: 0 }) : '') },
-        String(num(it.qty)),
-        it.rateText ? rupeeClean(it.rateText) : fmt(it.rate),
-        fmt(num(it.qty) * num(it.rate))
-      ]);
-      if (!rows.length) rows.push(['', 'No services recorded.', '', '', '']);
-      body += dataTable([wNo, wDesc, wQty, wRate, wAmt], ['#', 'SERVICE / DESCRIPTION', 'QTY', 'RATE', 'AMOUNT'], ['left', 'left', 'right', 'right', 'right'], rows, tableColor);
-      body += text('Tailored services are provided on request', { italic: true, align: 'right', before: 80, after: 100 });
-
-      if (!(kind === 'Quotation' && doc.rateCard)) {
-        const s = totalsFn(doc) || {};
-        const trows = [{ label: 'Subtotal', value: money(s.subtotal) }];
-        if (num(s.discount) > 0) trows.push({ label: 'Discount', value: '−' + money(s.discount) });
-        trows.push({ label: 'GST / tax (' + num(doc.tax) + '%)', value: money(s.tax) });
-        trows.push({ label: 'TOTAL', value: money(s.total), strong: true });
-        if (invoice) {
-          trows.push({ label: 'Paid', value: money(s.paid) });
-          trows.push({ label: 'BALANCE DUE', value: money(s.balance), strong: true });
-        }
-        body += totalsTable(width, trows, gold);
-      }
-
-      if (invoice || proforma) {
-        const pay = [['Account holder', business.account], ['Account number', business.accountNo], ['IFSC', business.ifsc], ['Bank / branch', business.bank], ['UPI ID', business.upi]].filter(([, v]) => v);
-        if (pay.length) {
-          body += sectionHeading('PAYMENT DETAILS', gold, 240) + softRule()
-            + pay.map(([k, v]) => text(k + ': ' + v, { bold: true, size: 9, color: MUTED, after: 20 })).join('');
-        }
-      }
+      const left = (hasLogo(o.logo) ? para(logoXml(o.logo), { after: 40 }) : '')
+        + textOf(bizName, { bold: true, size: 16, color: PDF_GOLD, after: 20 })
+        + textOf(tagline, { italic: true, size: 8.5, color: PDF_MUTED, after: 0 });
+      const right = textOf(title, { bold: true, size: proforma ? 15 : 18, align: 'right', after: 0 });
+      body = twoCol(width, left, right, 'center') + para('', { after: 60, borderBottom: PDF_RULE });
     }
 
-    const termsRaw = receipt
-      ? (doc.receiptNotes || doc.terms || (voucher ? 'This voucher confirms the payment made by Eric’s Designs.' : 'This receipt confirms the payments listed above.'))
-      : doc.terms;
-    body += termsBlock(termsHeading, termsRaw, gold);
-    body += footerBlock(profile, business, gold);
+    // client block (left) + details (right)
+    const labelled = (k, v) => textOf(k + '  ' + v, { after: 20 });
+    let leftLines;
+    if (quote) {
+      leftLines = [['DATE', doc.date], ['VALID UNTIL', doc.due]].filter(([, v]) => v).map(([k, v]) => labelled(k, v)).join('')
+        + [client.name, client.contact, client.address, client.email, client.phone, client.gstin].filter(Boolean).map(v => textOf(v, { after: 20 })).join('');
+    } else if (receipt) {
+      leftLines = [[voucher ? 'PAYEE' : 'CLIENT', client.name]].filter(([, v]) => v).map(([k, v]) => labelled(k, v)).join('');
+    } else {
+      leftLines = [['CLIENT', client.name], ['ADDRESS', client.address], ['EMAIL', client.email], ['PHONE', client.phone], ['CONTACT', client.contact], ['GSTIN', client.gstin]]
+        .filter(([, v]) => v).map(([k, v]) => labelled(k, v)).join('');
+    }
+    const leftHead = quote ? 'QUOTATION DETAILS' : receipt ? (voucher ? 'PAID TO' : 'RECEIVED FROM') : 'BILL TO';
+    const rightLines = [number, doc.status === 'Cancelled' ? 'CANCELLED' : null, !quote ? 'Date of issue: ' + (doc.date || '-') : null, !quote ? 'Due date: ' + (doc.due || '-') : null,
+      'Currency: ' + cur, b.gstin ? 'GSTIN: ' + b.gstin : null].filter(Boolean);
+    body += twoCol(width,
+      textOf(leftHead, { bold: true, size: 8, color: PDF_GOLD, after: 80 }) + leftLines,
+      textOf('DETAILS', { bold: true, size: 8, color: PDF_GOLD, align: 'right', after: 80 }) + rightLines.map(v => textOf(v, { color: PDF_MUTED, align: 'right', after: 20 })).join(''));
+
+    const heading = label => textOf(label, { bold: true, size: 8.5, color: PDF_GOLD, before: 160, after: 40, keepNext: true, borderBottom: PDF_RULE, borderSize: 4 });
+    if (doc.projectSummary || doc.project) {
+      body += heading('PROJECT SUMMARY') + textOf(doc.projectSummary || doc.project, { after: 60 });
+    }
+
+    // table
+    const sectionLabel = receipt ? (voucher ? 'PAYMENTS MADE' : 'PAYMENTS RECEIVED') : quote ? 'SERVICES QUOTED' : proforma ? 'SERVICES TO BE PROVIDED' : 'SERVICES PROVIDED';
+    body += textOf(sectionLabel, { bold: true, size: 8.5, color: PDF_GOLD, before: 200, after: 60, keepNext: true });
+    const mmw = arr => { const w = arr.map(x => Math.round(x * 56.7)); w[w.length - 1] += width - w.reduce((a, c) => a + c, 0); return w; };
+    let widths, headers, aligns, rows;
+    if (receipt) {
+      const payments = doc.payments || [];
+      widths = voucher ? mmw([27, 67, 43, 37]) : mmw([37, 100, 37]);
+      headers = voucher ? ['DATE', 'INFO', 'METHOD', 'AMOUNT'] : ['DATE', 'REFERENCE / METHOD', 'AMOUNT'];
+      aligns = voucher ? ['left', 'left', 'left', 'right'] : ['left', 'left', 'right'];
+      rows = payments.map(p => (voucher
+        ? [p.date || '-', p.info || 'Payment made', p.method || p.reference || '—', money(p.amount)]
+        : [p.date || '-', p.reference || p.method || 'Payment received', money(p.amount)]));
+    } else {
+      const items = doc.items || [];
+      const desc = it => (it.description ? textOf(it.description, { size: 8.5, color: PDF_MUTED, after: 0 }) : '');
+      const nameCell = it => ({ paras: textOf(it.name || '-', { bold: true, size: 8.5, after: 20 }) + desc(it) });
+      if (quote) {
+        widths = mmw([31 - 18, 52, 81, 28]);
+        headers = ['NO.', 'SERVICE', 'DESCRIPTION', 'PRICE'];
+        aligns = ['left', 'left', 'left', 'right'];
+        rows = items.map((it, i) => [String(i + 1).padStart(2, '0'), { paras: textOf(it.name || '-', { bold: true, size: 8.5, after: 0 }) }, { paras: textOf(it.description || '', { size: 8.5, color: PDF_MUTED, after: 0 }) }, it.rateText ? rupeeClean(it.rateText) : money(it.rate)]);
+      } else if (proforma) {
+        widths = [width];
+        headers = ['SERVICE DESCRIPTION'];
+        aligns = ['left'];
+        rows = items.map(it => [nameCell(it)]);
+      } else {
+        widths = mmw([10, 93, 15, 27, 29]);
+        headers = ['#', 'SERVICE DESCRIPTION', 'QTY', 'RATE', 'AMOUNT'];
+        aligns = ['left', 'left', 'right', 'right', 'right'];
+        rows = items.map((it, i) => [String(i + 1), nameCell(it), String(it.qty ?? 1), it.rateText ? rupeeClean(it.rateText) : money(it.rate), money(Number(it.qty ?? 1) * Number(it.rate || 0))]);
+      }
+    }
+    if (!rows.length) rows = [headers.map((_, i) => (i === (headers.length > 1 ? 1 : 0) ? (receipt ? 'No payments recorded.' : 'No services recorded.') : ''))];
+    body += dataTable(widths, headers, aligns, rows, PDF_INK);
+
+    // totals (computed exactly as buildPdf does; totalsFn is not used)
+    const items = doc.items || [];
+    const projectSubtotal = items.reduce((a, i) => a + Number(i.qty ?? 1) * Number(i.rate || 0), 0);
+    const projectDiscount = projectSubtotal * Number(doc.discount || 0) / 100;
+    const projectTax = (projectSubtotal - projectDiscount) * Number(doc.tax || 0) / 100;
+    const projectTotal = projectSubtotal - projectDiscount + projectTax;
+    const lineAdvance = items.reduce((a, i) => a + Number(i.proformaAmount || 0), 0);
+    const advanceAmount = Number(doc.advanceAmount ?? (lineAdvance > 0 ? lineAdvance : projectTotal * 0.5));
+    const subtotal = proforma ? projectTotal : projectSubtotal;
+    const discount = proforma ? 0 : projectDiscount;
+    const tax = proforma ? 0 : projectTax;
+    const total = proforma ? advanceAmount : projectTotal;
+    const paid = (doc.payments || []).reduce((a, p) => a + Number(p.amount || 0), 0);
+    if (quote) {
+      body += textOf('Tailored services are provided on request', { italic: true, size: 10, align: 'center', before: 120, after: 120 });
+    } else {
+      const trows = receipt ? [{ label: voucher ? 'PAYMENT MADE' : 'PAYMENT RECEIVED', value: money(paid), strong: true }]
+        : proforma ? [{ label: 'TOTAL PROJECT VALUE', value: money(projectTotal) }, { label: 'ADVANCE AMOUNT REQUIRED', value: money(advanceAmount), strong: true }]
+          : [{ label: 'Subtotal', value: money(subtotal) }]
+            .concat(discount ? [{ label: 'Discount', value: money(-discount) }] : [])
+            .concat(tax ? [{ label: 'GST / tax (' + Number(doc.tax) + '%)', value: money(tax) }] : [])
+            .concat([{ label: 'TOTAL DUE', value: money(total), strong: true }])
+            .concat(invoice && paid ? [{ label: 'Paid', value: money(paid) }, { label: 'BALANCE DUE', value: money(Math.max(0, total - paid)), strong: true }] : []);
+      body += para('', { after: 60 }) + totalsTable(width, trows, PDF_GOLD, proforma ? 0.7 : 0.32);
+    }
+
+    // payment details (same defaults as buildPdf; an empty string hides a line)
+    if (f.payment) {
+      const pay = [['Account Holder', b.account ?? 'ERIC RODGERS'], ['Account Number', b.accountNo ?? '50100486607332'], ['IFSC', b.ifsc ?? 'HDFC0000682'],
+        ['Bank / Branch', b.bank ?? 'HDFC Bank, ALAPPUZHA'], ['UPI ID', b.upi ?? 'ericrodgers555@oksbi']].filter(([, v]) => v);
+      if (pay.length) body += heading('PAYMENT DETAILS') + pay.map(([k, v]) => textOf(k + ': ' + v, { bold: true, size: 9, color: PDF_MUTED, after: 20 })).join('');
+    }
+
+    // terms / notes
+    const termsRaw = receipt ? (doc.receiptNotes || (voucher ? 'This voucher confirms the payment made by Eric’s Designs.' : 'This receipt confirms the payments listed above.')) : doc.terms;
+    const termLines = cleanText(termsRaw || '').split('\n').filter(s => s.trim());
+    if (termLines.length) {
+      body += heading(receipt ? (voucher ? 'VOUCHER NOTES' : 'RECEIPT NOTES') : 'TERMS & CONDITIONS')
+        + termLines.map(t => textOf(t, { size: 9, color: PDF_MUTED, indent: 113, after: 40 })).join('');
+    }
+
+    // closing + footer
+    body += para('', { before: 120, after: 60, borderBottom: PDF_RULE, borderSize: 4 });
+    const thanks = receipt ? (voucher ? 'Payment voucher issued by Eric’s Designs.' : 'Thank you for your payment.') : quote ? "Thank you for considering Eric's Designs." : "Thank you for choosing Eric's Designs.";
+    body += textOf(thanks, { italic: true, size: 9, color: PDF_MUTED, align: quote ? 'left' : 'center', after: 60 });
+    if (b.email || b.phone) body += textOf([b.phone, b.email].filter(Boolean).join(' | '), { size: 8, color: PDF_MUTED, after: 60 });
+    body += textOf([b.name || "Eric's Designs", b.address].filter(Boolean).join(' - '), { size: 7, color: PDF_MUTED, align: 'center', before: 60, after: 0 });
     return buildPackage(body, margin, o.logo);
   }
 
@@ -389,6 +441,7 @@
     const o = options || {};
     const st = statement || { currency: 'INR', opening: 0, rows: [], totals: { charged: 0, paid: 0, balance: 0 }, overdue: { amount: 0, since: '' } };
     const profile = { ...DEFAULT_PROFILE, footerNote: 'Thank you for choosing Eric’s Designs.', footerSubnote: 'We appreciate your business.', ...(o.profile || {}) };
+    FONT = 'Calibri';
     const { margin, width } = layout(profile);
     const gold = hex(profile.accentColor, 'BE9D4E');
     const tableColor = hex(profile.tableColor, '1F2B1B');
