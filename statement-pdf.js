@@ -52,7 +52,8 @@
       const body = Math.abs(n).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       return (n < 0 ? '-' : '') + currency + ' ' + body;
     };
-    const clean = v => String(v == null ? '' : v).replace(/₹/g, 'INR ').replace(/[ \t]{2,}/g, ' ').trim();
+    // jsPDF's built-in fonts lack these glyphs and print them as a replacement mark; use plain equivalents.
+    const clean = v => String(v == null ? '' : v).replace(/₹/g, 'INR ').replace(/[·•–—−]/g, '-').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/…/g, '...').replace(/[ \t]{2,}/g, ' ').trim();
     const text = (value, x, y, size = 9, style = 'normal', align = 'left', color = ink) => {
       pdf.setFont('helvetica', style); pdf.setFontSize(size); pdf.setTextColor(...color);
       pdf.text(Array.isArray(value) ? value.map(clean) : clean(value), x, y, { align });

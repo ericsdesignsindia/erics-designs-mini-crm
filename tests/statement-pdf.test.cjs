@@ -91,3 +91,13 @@ test('overdue line says it is as of the statement date', async () => {
   await createStatementPdf(statement, { ...base, jsPDF: stubJsPdf(record) });
   assert.ok(record.texts.some(t => t.startsWith('Overdue as of 2026-11-26: INR 15,000.00')));
 });
+
+test('characters missing from the PDF font are replaced with plain ones', async () => {
+  const record = { texts: [] };
+  const business = { ...base.business, name: 'Eric’s Designs', footer: 'A • B' };
+  await createStatementPdf(statement, { ...base, business, jsPDF: stubJsPdf(record) });
+  const all = record.texts.join('\n');
+  assert.ok(all.includes('Invoice - Brand kit'));
+  assert.ok(all.includes('Payment - UPI'));
+  assert.ok(!/[·•‘’–—]/.test(all), 'no unsupported glyphs reach jsPDF');
+});
