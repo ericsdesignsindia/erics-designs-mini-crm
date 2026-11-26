@@ -248,7 +248,7 @@
     addNavButton();
   });
 
-  window.crmClientLedger = { open, set, search, sort, download, pdfFileName };
+  window.crmClientLedger = { open, set, search, sort, download, pdfFileName, state: () => ({ clientId: ui.clientId, currency: ui.currency, from: ui.from, to: ui.to }) };
 
   if (typeof window.render === 'function') {
     const renderBeforeLedger = window.render;
