@@ -210,7 +210,7 @@
       if (!b || b.category !== CATEGORY) return;
       const currency = b.currency === 'AED' ? 'AED' : 'INR';
       const key = b.providerKey || providerKey(b.vendor);
-      const id = key + ' ' + currency;
+      const id = key + '|' + currency;
       const stamp = String(b.created || b.updated || b.due || '');
       let g = groups.get(id);
       if (!g) { g = { provider: b.vendor || '', currency, cost: 0, paid: 0, stamp }; groups.set(id, g); }
