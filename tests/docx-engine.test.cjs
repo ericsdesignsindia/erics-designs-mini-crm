@@ -199,7 +199,8 @@ test('no internal data', () => {
   const all = allText(parts);
   assert.ok(all.includes('Brochure'));
   assert.ok(!all.includes('Pixel Studio'));
-  assert.ok(!all.includes('4321'));
+  assert.ok(!all.includes('4321') && !all.includes('4,321'));
+  assert.ok(!all.includes('777'), 'commission (777 and 777.00) must not appear');
   assert.ok(!all.includes('secret margin') && !all.includes('owner only text') && !all.includes('Staff Person'));
 });
 
