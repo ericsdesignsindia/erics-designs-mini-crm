@@ -88,7 +88,7 @@
         overdueAmount = round2(overdueAmount + balance);
         if (!overdueSince || String(doc.due) < overdueSince) overdueSince = String(doc.due);
       }
-      if (statusFn(doc) === 'Paid' && !payments.length) entry.note = MARKED_PAID_NOTE;
+      if ((doc.status === 'Paid' || statusFn(doc) === 'Paid') && !payments.length) entry.note = MARKED_PAID_NOTE;
       entries.push(entry);
       payments.forEach(p => entries.push({
         date: String(p.date || doc.date || ''), documentId: doc.id, number: doc.number || '',

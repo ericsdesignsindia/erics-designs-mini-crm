@@ -221,3 +221,25 @@ test('overview counts advance once and includes advance-only clients', () => {
   assert.equal(b.paid, 700);
   assert.equal(b.outstanding, -700);
 });
+
+// Port of billing.js status() (today fixed to TODAY): a stored 'Paid' with no payments and a past due date reads 'Overdue'.
+const realStatus = d => {
+  if (d.type === 'Quotation') return d.status;
+  if (d.status === 'Cancelled') return 'Cancelled';
+  const t = totalsFn(d);
+  if (t.balance <= 0 && t.total > 0) return 'Paid';
+  if (d.status === 'Draft') return 'Draft';
+  if (d.due < TODAY && t.balance > 0) return 'Overdue';
+  return t.paid > 0 ? 'Part paid' : d.status;
+};
+
+test('marked paid without payment is flagged under the real status() with a past due date', () => {
+  const d = inv({ status: 'Paid', due: '2026-10-01' });
+  assert.equal(realStatus(d), 'Overdue');
+  const r = clientStatement(stateOf(d), 'c1', opts({ statusFn: realStatus }));
+  assert.equal(r.rows[0].note, 'Marked paid, no payment recorded — check');
+  assert.equal(r.rows[0].charged, 12000);
+  assert.equal(r.rows[0].overdue, true);
+  assert.equal(r.totals.balance, 12000);
+  assert.deepEqual(r.overdue, { amount: 12000, since: '2026-10-01' });
+});
