@@ -890,8 +890,9 @@ app.put('/api/admin/users/:userId/password', requireAuth, requireOwner, async (r
     if (password.length < 10) return res.status(400).json({ error: 'Use a password with at least 10 characters.' });
     const user = await User.findById(req.params.userId);
     if (!user) return res.status(404).json({ error: 'Administrator not found.' });
-    user.passwordHash = await bcrypt.hash(password, 12); user.sessionVersion = Number(user.sessionVersion || 0) + 1;
-    await user.save();
+    // Update only the password fields: user.save() re-validates the whole record and fails
+    // for legacy users whose role predates the current enum (e.g. 'admin').
+    await User.updateOne({ _id: user._id }, { $set: { passwordHash: await bcrypt.hash(password, 12) }, $inc: { sessionVersion: 1 } });
     return res.json({ message: `Password reset for ${user.username}.` });
   } catch (error) { return next(error); }
 });
