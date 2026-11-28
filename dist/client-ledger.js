@@ -78,6 +78,7 @@
         <label>From<input type="date" id="clientLedgerFrom" aria-label="Statement from date" value="${esc(ui.from)}" onchange="crmClientLedger.set('from',this.value)"></label>
         <label>To<input type="date" id="clientLedgerTo" aria-label="Statement to date" value="${esc(ui.to)}" onchange="crmClientLedger.set('to',this.value)"></label>
         <button type="button" class="primary ledger-download" onclick="crmClientLedger.download('${esc(clientId)}')">Download PDF</button>
+        <button type="button" class="ledger-send" onclick="crmClientLedger.downloadStatementExcel('${esc(clientId)}')">Excel</button>
         <button type="button" class="ledger-send" onclick="crmClientLedger.sendWhatsApp('${esc(clientId)}')">WhatsApp</button>
         <button type="button" class="ledger-send" onclick="crmClientLedger.sendEmail('${esc(clientId)}')">Email</button>
       </div>
@@ -231,6 +232,40 @@
     }
   }
 
+  // ----- Excel exports (for the accountant) -----
+  const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  function saveBytes(bytes, name) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: XLSX_TYPE }));
+    const link = document.createElement('a');
+    link.href = url; link.download = name;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+  function excelReady() {
+    if (window.crmXlsx && window.crmDocx && window.crmDocx.zip) return true;
+    toast('The Excel export is still loading. Try again in a moment.');
+    return false;
+  }
+  function downloadOverviewExcel() {
+    if (!excelReady()) return;
+    try {
+      const overview = engine.overview(db, engineOptions({}));
+      saveBytes(window.crmXlsx.workbook([window.crmXlsx.overviewSheet(overview, today())], window.crmDocx.zip), `Client ledger ${today()}.xlsx`);
+      toast('Ledger Excel file downloaded.');
+    } catch (error) { console.error('Ledger Excel error', error); toast((error && error.message) || 'Could not create the Excel file.'); }
+  }
+  function downloadStatementExcel(clientId) {
+    if (!excelReady()) return;
+    try {
+      const client = (db.clients || []).find(c => c.id === clientId);
+      if (!client) return;
+      const statement = engine.clientStatement(db, clientId, engineOptions({ currency: ui.currency, from: ui.from, to: ui.to }));
+      const sheet = window.crmXlsx.statementSheet(statement, { clientName: client.name, from: ui.from, to: ui.to, today: today() });
+      saveBytes(window.crmXlsx.workbook([sheet], window.crmDocx.zip), pdfFileName(client.name, statement.currency, ui.to).replace(/\.pdf$/, '.xlsx'));
+      toast('Statement Excel file downloaded.');
+    } catch (error) { console.error('Statement Excel error', error); toast((error && error.message) || 'Could not create the Excel file.'); }
+  }
+
   async function download(clientId) {
     try {
       const client = (db.clients || []).find(c => c.id === clientId);
@@ -317,7 +352,7 @@
   function pageHtml() {
     overviewCache = null;
     const overview = currentOverview();
-    return pageHeader('Client ledger.', '', 'What every client has been charged, has paid and still owes. Each currency is shown separately.')
+    return pageHeader('Client ledger.', '<button type="button" onclick="crmClientLedger.downloadOverviewExcel()">Download Excel</button>', 'What every client has been charged, has paid and still owes. Each currency is shown separately.')
       + `<section class="panel ledger-overview">${totalsHtml(overview)}
         <label class="ledger-search">Search clients<input type="search" id="ledgerSearch" value="${esc(overviewUi.search)}" placeholder="Client name" aria-label="Search clients" oninput="crmClientLedger.search(this.value)"></label>
         <div id="ledgerOverviewBody">${tableHtml(overview)}</div></section>`;
@@ -386,7 +421,7 @@
     addNavButton();
   });
 
-  window.crmClientLedger = { open, set, preset, search, sort, sortBy, download, sendWhatsApp, sendEmail, pdfFileName, state: () => ({ clientId: ui.clientId, currency: ui.currency, from: ui.from, to: ui.to }) };
+  window.crmClientLedger = { open, set, preset, search, sort, sortBy, download, downloadOverviewExcel, downloadStatementExcel, sendWhatsApp, sendEmail, pdfFileName, state: () => ({ clientId: ui.clientId, currency: ui.currency, from: ui.from, to: ui.to }) };
 
   if (typeof window.render === 'function') {
     const renderBeforeLedger = window.render;

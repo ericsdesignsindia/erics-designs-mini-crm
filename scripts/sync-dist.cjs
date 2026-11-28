@@ -6,7 +6,7 @@ const root = path.join(__dirname, '..');
 const dist = path.join(root, 'dist');
 const files = [
   'index.html', 'classic.html', 'lead-form.html', 'portal.html', 'privacy-policy.html', 'demo.html',
-  'crm-diagnostics.js', 'confirm-dialog.js', 'crm-loader.js', 'billing.js', 'crm.js', 'api-sync.js', 'sync-merge.js', 'demo.js', 'pdf-engine.js', 'document-preview.js', 'proforma-advance.js', 'payment-reminders.js', 'additional-services.js', 'outsourcing-engine.js', 'outsourcing.js', 'outsourced-section.js', 'invoice-adjustments.js', 'ledger-engine.js', 'statement-pdf.js', 'client-ledger.js', 'docx-engine.js', 'word-export.js', 'pipeline-compact.js',
+  'crm-diagnostics.js', 'confirm-dialog.js', 'crm-loader.js', 'billing.js', 'crm.js', 'api-sync.js', 'sync-merge.js', 'demo.js', 'pdf-engine.js', 'document-preview.js', 'proforma-advance.js', 'payment-reminders.js', 'additional-services.js', 'outsourcing-engine.js', 'outsourcing.js', 'outsourced-section.js', 'invoice-adjustments.js', 'ledger-engine.js', 'statement-pdf.js', 'client-ledger.js', 'xlsx-engine.js', 'client-merge.js', 'docx-engine.js', 'word-export.js', 'pipeline-compact.js',
   'client-process-engine.js', 'client-process.js', 'crm-stability.js', 'crm-operations.js', 'crm-priority-fixes.js',
   'client-journey.js', 'project-finance.js', 'delivery-team.js', 'transaction-receipts.js', 'accounts-workspace.js',
   'accounts-ledger-cleanup.js', 'accounting-core.js', 'accounts-dropdowns.js', 'accounts-refined.js', 'ea360-style.js', 'workflow-stability.js',
