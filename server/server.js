@@ -11,6 +11,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { PDFParse } = require('pdf-parse');
 
+const { checkStaffChange, staffMayWriteResource } = require('./staff-policy');
 const app = express();
 if (process.env.NODE_ENV === 'production' || process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
 app.disable('x-powered-by');
@@ -896,6 +897,18 @@ app.put('/api/admin/users/:userId/password', requireAuth, requireOwner, async (r
     return res.json({ message: `Password reset for ${user.username}.` });
   } catch (error) { return next(error); }
 });
+app.put('/api/admin/users/:userId/role', requireAuth, requireOwner, async (req, res, next) => {
+  try {
+    const role = req.body.role === 'owner' ? 'owner' : req.body.role === 'staff' ? 'staff' : null;
+    if (!role) return res.status(400).json({ error: 'Role must be owner or staff.' });
+    const user = await User.findById(req.params.userId).lean();
+    if (!user) return res.status(404).json({ error: 'Administrator not found.' });
+    if (role === 'staff' && user.role === 'owner' && await User.countDocuments({ role: 'owner' }) <= 1) return res.status(400).json({ error: 'Keep at least one owner.' });
+    // Bump the session version so the new role applies on the next sign-in everywhere.
+    await User.updateOne({ _id: user._id }, { $set: { role }, $inc: { sessionVersion: 1 } });
+    return res.json({ message: `${user.username} is now ${role === 'owner' ? 'an owner' : 'staff'}.` });
+  } catch (error) { return next(error); }
+});
 app.get('/api/integrations/gmail/status', requireAuth, requireOwner, async (req, res, next) => {
   try { const config = gmailConfig(); const integration = await GmailIntegration.findOne({ userId: req.user.sub }).lean(); return res.json({ configured: config.configured, connected: Boolean(integration), accountEmail: integration?.accountEmail || null, redirectUri: config.redirectUri }); } catch (error) { return next(error); }
 });
@@ -1228,6 +1241,14 @@ app.put('/api/workspaces/:workspaceId', async (req, res, next) => {
     if (error) return res.status(400).json({ error });
     const expectedRevision = Number.isInteger(req.body.revision) && req.body.revision >= 0 ? req.body.revision : null;
     if (expectedRevision === null) return res.status(400).json({ error: 'A workspace revision is required to save safely.' });
+    if (req.user.role !== 'owner') {
+      // Staff saves are checked against the current cloud copy (see staff-policy.js).
+      const current = await Workspace.findOne({ workspaceId: id }).lean();
+      if (current && current.revision === expectedRevision) {
+        const refusal = checkStaffChange(current.state, req.body.state);
+        if (refusal) return res.status(403).json({ error: refusal, code: 'staff-restricted', revision: current.revision, state: current.state, updatedAt: current.updatedAt });
+      }
+    }
     let workspace;
     try {
       workspace = await Workspace.findOneAndUpdate(
@@ -1275,6 +1296,7 @@ app.get('/api/workspaces/:workspaceId/settings', async (req, res, next) => {
 
 app.put('/api/workspaces/:workspaceId/settings', async (req, res, next) => {
   try {
+    if (req.user.role !== 'owner') return res.status(403).json({ error: 'Only the owner can change Settings.' });
     const id = workspaceId(req.params.workspaceId);
     if (!id || !req.body.settings || typeof req.body.settings !== 'object' || Array.isArray(req.body.settings)) return res.status(400).json({ error: 'Valid settings are required.' });
     const workspace = await getWorkspace(id);
@@ -1297,6 +1319,7 @@ app.get('/api/workspaces/:workspaceId/:resource', async (req, res, next) => {
 
 app.post('/api/workspaces/:workspaceId/:resource', async (req, res, next) => {
   try {
+    if (req.user.role !== 'owner' && !staffMayWriteResource(req.params.resource, 'POST')) return res.status(403).json({ error: 'Only the owner can make this change.' });
     const id = workspaceId(req.params.workspaceId), resource = req.params.resource;
     if (!id || !resources.has(resource)) return res.status(404).json({ error: 'Unknown ERP resource.' });
     const error = validateRecord(resource, req.body.record);
@@ -1324,6 +1347,7 @@ app.get('/api/workspaces/:workspaceId/:resource/:recordId', async (req, res, nex
 
 app.put('/api/workspaces/:workspaceId/:resource/:recordId', async (req, res, next) => {
   try {
+    if (req.user.role !== 'owner' && !staffMayWriteResource(req.params.resource, 'PUT')) return res.status(403).json({ error: 'Only the owner can make this change.' });
     const id = workspaceId(req.params.workspaceId), { resource, recordId: idValue } = req.params;
     if (!id || !resources.has(resource) || !recordId(idValue)) return res.status(404).json({ error: 'Unknown ERP resource.' });
     const error = validateRecord(resource, req.body.record);
@@ -1341,6 +1365,7 @@ app.put('/api/workspaces/:workspaceId/:resource/:recordId', async (req, res, nex
 
 app.delete('/api/workspaces/:workspaceId/:resource/:recordId', async (req, res, next) => {
   try {
+    if (req.user.role !== 'owner' && !staffMayWriteResource(req.params.resource, 'DELETE')) return res.status(403).json({ error: 'Only the owner can make this change.' });
     const id = workspaceId(req.params.workspaceId), { resource, recordId: idValue } = req.params;
     if (!id || !resources.has(resource) || !recordId(idValue)) return res.status(404).json({ error: 'Unknown ERP resource.' });
     const workspace = await getWorkspace(id);

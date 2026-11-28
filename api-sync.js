@@ -216,6 +216,20 @@ async function pushWorkspace() {
       if (typeof render === 'function') render();
       setErpStatus('Cloud workspace loaded · your unsynced copy is kept for review', true);
       toast('Cloud changes were found. A copy of this device\'s unsynced work is kept under "Sync review".');
+    } else if (error.status === 403 && error.data?.code === 'staff-restricted' && error.data?.state) {
+      // The server refused a change this login may not make. Keep this device's copy
+      // for the owner to review, load the cloud data, and say why.
+      erpMergeAttempts = 0;
+      keepRecoveryCopy(erpRevision);
+      db = migrate(error.data.state);
+      erpRevision = error.data.revision;
+      saveSyncBase(db);
+      markSynced();
+      localStorage.setItem(KEY, JSON.stringify(db));
+      lastSnapshot = localStorage.getItem(KEY);
+      if (typeof render === 'function') render();
+      setErpStatus('Change not saved · ' + (error.data.error || 'owner permission needed'), true);
+      toast((error.data.error || 'Only the owner can make this change.') + ' Your attempted change is kept under "Sync review".');
     } else { setErpStatus('Saving retry queued · your changes are safe on this device', false); scheduleSyncRetry(); }
     return false;
   }
