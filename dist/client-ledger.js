@@ -160,6 +160,8 @@
     let phone = String(client.phone || '').replace(/\D/g, '');
     if (!phone) { toast('Add the client WhatsApp number, including country code, first.'); return; }
     if (phone.length === 10) phone = '91' + phone;
+    // The WhatsApp integration sends immediately, so always ask first.
+    if (!confirm('Send the ' + (ui.currency === 'AED' ? 'AED' : 'INR') + ' statement to ' + client.name + ' on WhatsApp (+' + phone + ')?')) return;
     try {
       toast('Preparing the statement PDF…');
       const { statement, file } = await statementFile(client);
