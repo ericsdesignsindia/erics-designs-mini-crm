@@ -20,6 +20,15 @@ for (const name of files) fs.copyFileSync(path.join(root, name), path.join(dist,
 fs.mkdirSync(path.join(dist, 'assets'), { recursive: true });
 for (const name of assetFiles) fs.copyFileSync(path.join(root, 'assets', name), path.join(dist, 'assets', name));
 
+// Give every local asset URL in the deployed pages a content hash, so the
+// server can let browsers cache them long-term without serving stale files.
+const { fingerprintHtml } = require('./fingerprint.cjs');
+for (const name of files.filter(n => n.endsWith('.html'))) {
+  const target = path.join(dist, name);
+  const readDist = rel => { const p = path.join(dist, rel); return fs.existsSync(p) ? fs.readFileSync(p) : null; };
+  fs.writeFileSync(target, fingerprintHtml(fs.readFileSync(target, 'utf8'), readDist));
+}
+
 // Publish a content fingerprint so open browser tabs can detect each release,
 // including changes to markup that do not alter a script URL.
 const releaseHash = crypto.createHash('sha256');

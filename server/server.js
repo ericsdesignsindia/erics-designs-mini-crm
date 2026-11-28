@@ -1355,7 +1355,14 @@ app.delete('/api/workspaces/:workspaceId/:resource/:recordId', async (req, res, 
 
 // The ERP frontend and API share one local development address.
 app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found.' }));
-app.use(express.static(path.join(__dirname, '..', 'dist')));
+// Asset URLs in dist pages carry a content hash (?v=...), so they never change
+// in place: browsers may keep them for a year. Pages themselves are always revalidated.
+app.use(express.static(path.join(__dirname, '..', 'dist'), {
+  setHeaders(res, filePath) {
+    if (/\.html?$/i.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
+    else if (res.req && res.req.query && res.req.query.v) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  }
+}));
 
 app.use((error, _req, res, _next) => {
   const status = error.status || 500;
