@@ -1889,3 +1889,10 @@ html body.ea360-interface #app#app .ledger-table button.ledger-sort { min-height
   html body.ea360-interface #app#app .ledger-table td::before { content: attr(data-label); font-weight: 600; text-align: left; flex: none; }
   html body.ea360-interface #app#app .ledger-table td:empty { display: none; }
 }
+
+/* In-app confirm box (2026-11-28) */
+html body #crmConfirmDialog.crm-confirm-dialog{width:min(440px,calc(100vw - 32px))!important;max-width:440px!important;padding:24px!important}
+html body #crmConfirmDialog .crm-confirm-message{margin:0 0 20px!important;font-size:15px!important;line-height:1.5!important;white-space:pre-line}
+html body #crmConfirmDialog .crm-confirm-actions{display:flex!important;justify-content:flex-end!important;gap:10px!important;flex-wrap:wrap}
+html body #crmConfirmDialog .crm-confirm-actions button{min-height:44px!important;min-width:96px}
+html body #crmConfirmDialog .crm-confirm-actions button.primary.danger{background:#c0392b!important;border-color:#c0392b!important;color:#fff!important}
