@@ -2,7 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { clientStatement, clientCurrencies, overview } = require('../ledger-engine.js');
+const ledger = require('../ledger-engine.js');
+const { clientStatement, clientCurrencies, overview } = ledger;
 
 const num = v => Number(v) || 0;
 const totalsFn = doc => {
@@ -34,7 +35,7 @@ test('invoice and payment running balance', () => {
   assert.equal(r.rows[0].details, 'Invoice · Logo');
   assert.equal(r.rows[1].paid, 5000);
   assert.equal(r.rows[1].details, 'Payment · UPI');
-  assert.deepEqual(r.totals, { charged: 12000, paid: 5000, balance: 7000 });
+  assert.deepEqual(r.totals, { charged: 12000, paid: 5000, adjusted: 0, balance: 7000 });
 });
 
 test('invoice details fall back to first item name; payment without reference', () => {
@@ -125,7 +126,7 @@ test('opening balance', () => {
   assert.equal(r.opening, 7000);
   assert.equal(r.rows.length, 1);
   assert.equal(r.rows[0].balance, 10000);
-  assert.deepEqual(r.totals, { charged: 3000, paid: 0, balance: 10000 });
+  assert.deepEqual(r.totals, { charged: 3000, paid: 0, adjusted: 0, balance: 10000 });
   const inclusive = clientStatement(s, 'c1', opts({ from: '2026-11-05', to: '2026-11-05' }));
   assert.equal(inclusive.opening, 12000);
   assert.equal(inclusive.rows.length, 1);
@@ -199,14 +200,14 @@ test('overview totals per currency', () => {
   const o = overview(s, { today: TODAY, totalsFn, statusFn });
   assert.equal(o.rows.length, 2);
   const a = o.rows.find(x => x.clientId === 'c1');
-  assert.deepEqual(a, { clientId: 'c1', name: 'Alpha', currency: 'INR', invoiced: 12000, paid: 5000, outstanding: 7000, overdue: 7000, lastPayment: '2026-11-05' });
+  assert.deepEqual(a, { clientId: 'c1', name: 'Alpha', currency: 'INR', invoiced: 12000, paid: 5000, adjusted: 0, outstanding: 7000, overdue: 7000, lastPayment: '2026-11-05' });
   const b = o.rows.find(x => x.clientId === 'c2');
   assert.equal(b.currency, 'AED');
   assert.equal(b.outstanding, 600);
   assert.equal(b.overdue, 0);
   assert.equal(b.lastPayment, '2026-11-15');
-  assert.deepEqual(o.totals.INR, { invoiced: 12000, paid: 5000, outstanding: 7000, overdue: 7000 });
-  assert.deepEqual(o.totals.AED, { invoiced: 1000, paid: 400, outstanding: 600, overdue: 0 });
+  assert.deepEqual(o.totals.INR, { invoiced: 12000, paid: 5000, adjusted: 0, outstanding: 7000, overdue: 7000 });
+  assert.deepEqual(o.totals.AED, { invoiced: 1000, paid: 400, adjusted: 0, outstanding: 600, overdue: 0 });
 });
 
 test('overview counts advance once and includes advance-only clients', () => {
@@ -262,4 +263,41 @@ test('overview of 800 clients and 4000 documents runs under 500 ms', () => {
   assert.equal(result.rows.length, 800);
   assert.equal(result.totals.INR.invoiced, 400000);
   assert.ok(elapsed < 500, 'overview took ' + elapsed + ' ms');
+});
+
+test('payment dated before its invoice is labelled as an advance', () => {
+  const state = { clients: [{ id: 'c1', name: 'Alpha' }], documents: [
+    { id: 'i1', type: 'Invoice', number: 'ED-0085', date: '2026-11-11', due: '2026-11-20', client: { id: 'c1' }, items: [], payments: [{ id: 'p1', date: '2026-10-30', amount: 6000, reference: 'UPI' }, { id: 'p2', date: '2026-11-12', amount: 6000 }] }
+  ] };
+  const totalsFn = () => ({ total: 12000, paid: 12000, balance: 0 });
+  const s = ledger.clientStatement(state, 'c1', { currency: 'INR', today: '2026-11-28', totalsFn, statusFn: () => 'Paid' });
+  assert.equal(s.rows[0].details, 'Advance for ED-0085 · UPI');
+  assert.equal(s.rows[0].balance, -6000);
+  assert.equal(s.rows[2].details, 'Payment · Payment');
+});
+
+test('TDS, discount and write-off adjustments reduce the balance but not cash paid', () => {
+  const state = { clients: [{ id: 'c1', name: 'Alpha' }], documents: [
+    { id: 'i1', type: 'Invoice', number: 'ED-0084', date: '2026-11-01', due: '2026-11-10', client: { id: 'c1' }, items: [], project: 'SEO',
+      payments: [{ id: 'p1', date: '2026-11-05', amount: 10800 }],
+      adjustments: [{ id: 'a1', date: '2026-11-05', type: 'TDS', amount: 1200, note: '10% u/s 194J' }] }
+  ] };
+  const totalsFn = () => ({ total: 12000, paid: 10800, balance: 0 });
+  const s = ledger.clientStatement(state, 'c1', { currency: 'INR', today: '2026-11-28', totalsFn, statusFn: () => 'Paid' });
+  const adj = s.rows.find(r => r.kind === 'adjustment');
+  assert.equal(adj.details, 'TDS deducted · 10% u/s 194J');
+  assert.equal(adj.adjusted, 1200);
+  assert.equal(adj.paid, 0);
+  assert.deepEqual(s.totals, { charged: 12000, paid: 10800, adjusted: 1200, balance: 0 });
+  const o = ledger.overview(state, { today: '2026-11-28', totalsFn, statusFn: () => 'Paid' });
+  assert.equal(o.rows[0].paid, 10800);
+  assert.equal(o.rows[0].adjusted, 1200);
+  assert.equal(o.rows[0].outstanding, 0);
+});
+
+test('balance text shows credit as Cr, never a minus sign', () => {
+  const m = v => 'INR ' + Number(v).toFixed(2);
+  assert.equal(ledger.balanceText(-26500, m), 'INR 26500.00 Cr');
+  assert.equal(ledger.balanceText(7000, m), 'INR 7000.00');
+  assert.equal(ledger.balanceText(-0.001, m), 'INR 0.00');
 });

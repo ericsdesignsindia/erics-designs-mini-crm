@@ -14,7 +14,8 @@
   const num = v => Number(v) || 0;
   const EPSILON = 0.005;
   const MARKED_PAID_NOTE = 'Marked paid, no payment recorded — check';
-  const KIND_ORDER = { invoice: 0, payment: 1, advance: 1 };
+  const KIND_ORDER = { invoice: 0, payment: 1, advance: 1, adjustment: 2 };
+  const ADJUSTMENT_LABELS = { TDS: 'TDS deducted', Discount: 'Discount allowed', 'Write-off': 'Written off' };
 
   const currencyOf = doc => (doc && doc.currency === 'AED' ? 'AED' : 'INR');
   const nameKey = name => String(name == null ? '' : name).trim().toLowerCase();
@@ -107,11 +108,25 @@
       }
       if ((doc.status === 'Paid' || statusFn(doc) === 'Paid') && !payments.length) entry.note = MARKED_PAID_NOTE;
       entries.push(entry);
-      payments.forEach(p => entries.push({
-        date: String(p.date || doc.date || ''), documentId: doc.id, number: doc.number || '',
-        details: 'Payment · ' + (p.reference || 'Payment'),
-        charged: 0, paid: round2(num(p.amount)), kind: 'payment'
-      }));
+      payments.forEach(p => {
+        const date = String(p.date || doc.date || '');
+        const how = p.reference || p.method || p.mode || '';
+        // A payment dated before its invoice is an advance: say so, so the credit balance makes sense.
+        const advance = doc.date && date < String(doc.date);
+        const details = advance
+          ? 'Advance for ' + (doc.number || 'invoice') + (how ? ' · ' + how : '')
+          : 'Payment · ' + (how || doc.project || 'Payment');
+        entries.push({ date, documentId: doc.id, number: doc.number || '', details, charged: 0, paid: round2(num(p.amount)), kind: 'payment' });
+      });
+      (doc.adjustments || []).forEach(a => {
+        if (!a || !(num(a.amount) > 0)) return;
+        const label = ADJUSTMENT_LABELS[a.type] || 'Adjustment';
+        entries.push({
+          date: String(a.date || doc.date || ''), documentId: doc.id, number: doc.number || '',
+          details: label + (a.note ? ' · ' + a.note : ''), adjustmentId: a.id,
+          charged: 0, paid: 0, adjusted: round2(num(a.amount)), kind: 'adjustment'
+        });
+      });
     });
 
     proformas.forEach(pf => {
@@ -147,18 +162,21 @@
     const rows = [];
     let charged = 0;
     let paid = 0;
+    let adjusted = 0;
     let balance = 0;
     entries.forEach(e => {
-      if (o.from && e.date < o.from) { opening = round2(opening + e.charged - e.paid); balance = opening; return; }
+      const credit = num(e.paid) + num(e.adjusted);
+      if (o.from && e.date < o.from) { opening = round2(opening + e.charged - credit); balance = opening; return; }
       if (o.to && e.date > o.to) return;
-      balance = round2(balance + e.charged - e.paid);
+      balance = round2(balance + e.charged - credit);
       charged = round2(charged + e.charged);
       paid = round2(paid + e.paid);
+      adjusted = round2(adjusted + num(e.adjusted));
       rows.push({ ...e, balance });
     });
     return {
       currency, opening, rows,
-      totals: { charged, paid, balance: rows.length ? balance : opening },
+      totals: { charged, paid, adjusted, balance: rows.length ? balance : opening },
       overdue: { amount: overdueAmount, since: overdueSince }
     };
   }
@@ -188,17 +206,20 @@
       if (!entries.length) return;
       let invoiced = 0;
       let paid = 0;
+      let adjusted = 0;
       let lastPayment = '';
       entries.forEach(e => {
         invoiced = round2(invoiced + e.charged);
         paid = round2(paid + e.paid);
+        adjusted = round2(adjusted + num(e.adjusted));
         if (e.paid && e.date > lastPayment) lastPayment = e.date;
       });
-      const row = { clientId, name, currency, invoiced, paid, outstanding: round2(invoiced - paid), overdue: overdueAmount, lastPayment };
+      const row = { clientId, name, currency, invoiced, paid, adjusted, outstanding: round2(invoiced - paid - adjusted), overdue: overdueAmount, lastPayment };
       rows.push(row);
-      const t = totals[currency] || (totals[currency] = { invoiced: 0, paid: 0, outstanding: 0, overdue: 0 });
+      const t = totals[currency] || (totals[currency] = { invoiced: 0, paid: 0, adjusted: 0, outstanding: 0, overdue: 0 });
       t.invoiced = round2(t.invoiced + row.invoiced);
       t.paid = round2(t.paid + row.paid);
+      t.adjusted = round2(t.adjusted + row.adjusted);
       t.outstanding = round2(t.outstanding + row.outstanding);
       t.overdue = round2(t.overdue + row.overdue);
     });
@@ -206,7 +227,10 @@
     return { rows, totals };
   }
 
-  const api = { clientStatement, clientCurrencies, overview };
+  // Statement balance text: a negative balance is money held for the client (credit).
+  function balanceText(value, moneyFn) { return num(value) < -EPSILON ? moneyFn(-num(value)) + ' Cr' : moneyFn(Math.abs(num(value)) <= EPSILON ? 0 : value); }
+
+  const api = { clientStatement, clientCurrencies, overview, balanceText, ADJUSTMENT_LABELS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.crmLedger = api;
 })(typeof window !== 'undefined' ? window : globalThis);

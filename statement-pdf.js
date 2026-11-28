@@ -99,6 +99,8 @@
     const ensure = height => { if (y + height > 262) { pdf.addPage(); y = 20; head(); } };
     head();
 
+    // A negative balance is money held for the client: show it as credit, never with a minus sign.
+    const bal = v => (num(v) < -0.005 ? money(-num(v)) + ' Cr' : money(Math.abs(num(v)) <= 0.005 ? 0 : v));
     const row = (r, opts) => {
       const detailLines = pdf.splitTextToSize(clean(r.details), detailsWidth);
       const h = Math.max(8, detailLines.length * 3.8 + 4);
@@ -109,7 +111,7 @@
       text(detailLines, cols.details, y + 3.5, 8, style);
       if (r.charged) text(money(r.charged), cols.charged, y + 3.5, 8, style, 'right');
       if (r.paid) text(money(r.paid), cols.paid, y + 3.5, 8, style, 'right');
-      text(money(r.balance), cols.balance, y + 3.5, 8, 'bold', 'right');
+      text(bal(r.balance), cols.balance, y + 3.5, 8, 'bold', 'right');
       softRule(y + h - 1);
       y += h + 1;
     };
@@ -118,7 +120,7 @@
     (st.rows || []).forEach(r => row({
       date: r.date, number: r.number,
       details: String(r.details || '') + (r.overdue ? ' (overdue)' : ''),
-      charged: r.charged, paid: r.paid, balance: r.balance
+      charged: r.charged, paid: num(r.paid) || num(r.adjusted), balance: r.balance
     }));
     if (!(st.rows || []).length) {
       ensure(8); text('No transactions in this period.', cols.details, y + 3.5, 8, 'italic', 'left', muted); y += 9;
@@ -127,10 +129,10 @@
     const totals = st.totals || { charged: 0, paid: 0, balance: 0 };
     ensure(34);
     y += 4; rule(y); y += 8;
-    [['Total charged', money(totals.charged)], ['Total paid', money(totals.paid)]].forEach(([k, v]) => {
+    [['Total charged', money(totals.charged)], ['Total paid', money(totals.paid)]].concat(num(totals.adjusted) > 0 ? [['TDS & adjustments', money(totals.adjusted)]] : []).forEach(([k, v]) => {
       text(k, 135, y, 8.5, 'normal', 'left', muted); text(v, right, y, 8.5, 'normal', 'right'); y += 5.5;
     });
-    text('Total balance due', 135, y + 1, 9, 'bold'); text(money(totals.balance), right, y + 1, 9, 'bold', 'right'); y += 9;
+    text(num(totals.balance) < -0.005 ? 'Credit balance' : 'Total balance due', 135, y + 1, 9, 'bold'); text(bal(totals.balance), right, y + 1, 9, 'bold', 'right'); y += 9;
     const od = st.overdue || { amount: 0, since: '' };
     if (num(od.amount) > 0) {
       text('Overdue as of ' + (o.today || '') + ': ' + money(od.amount) + (od.since ? ' (oldest due ' + od.since + ')' : ''), right, y, 8.5, 'bold', 'right', gold);

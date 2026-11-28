@@ -1896,3 +1896,9 @@ html body #crmConfirmDialog .crm-confirm-message{margin:0 0 20px!important;font-
 html body #crmConfirmDialog .crm-confirm-actions{display:flex!important;justify-content:flex-end!important;gap:10px!important;flex-wrap:wrap}
 html body #crmConfirmDialog .crm-confirm-actions button{min-height:44px!important;min-width:96px}
 html body #crmConfirmDialog .crm-confirm-actions button.primary.danger{background:#c0392b!important;border-color:#c0392b!important;color:#fff!important}
+
+/* Ledger: send buttons and row actions (2026-11-28) */
+html body #app .client-ledger .ledger-controls .ledger-send{min-height:44px!important}
+html body #app .client-ledger .ledger-row-action{margin-left:8px!important;font-size:12px!important;min-height:auto!important;padding:2px 6px!important;text-decoration:underline}
+html body #app .client-ledger tr.ledger-adjustment td{color:var(--muted,#8a94a6)}
+@media (max-width:560px){html body #app .client-ledger .ledger-controls .ledger-send{flex:1 1 45%!important}}

@@ -49,14 +49,17 @@
     if (!currencies.includes(ui.currency)) ui.currency = currencies[0];
     const st = engine.clientStatement(db, clientId, engineOptions({ currency: ui.currency, from: ui.from, to: ui.to }));
     const cur = st.currency;
+    const bal = v => engine.balanceText(v, x => money(x, cur));
     const rows = [];
     if (ui.from || st.opening) {
-      rows.push(`<tr class="ledger-opening"><td data-label="Date">${esc(ui.from || '')}</td><td data-label="Document"></td><td data-label="Details">Opening balance</td><td data-label="Charged" class="num"></td><td data-label="Paid" class="num"></td><td data-label="Balance" class="num">${esc(money(st.opening, cur))}</td></tr>`);
+      rows.push(`<tr class="ledger-opening"><td data-label="Date">${esc(ui.from || '')}</td><td data-label="Document"></td><td data-label="Details">Opening balance</td><td data-label="Charged" class="num"></td><td data-label="Paid" class="num"></td><td data-label="Balance" class="num">${esc(bal(st.opening))}</td></tr>`);
     }
     st.rows.forEach(r => {
       const tags = (r.overdue ? ' <span class="ledger-tag is-overdue">Overdue</span>' : '')
-        + (r.note ? `<small class="ledger-note">${esc(r.note)}</small>` : '');
-      rows.push(`<tr class="ledger-${esc(r.kind)}${r.overdue ? ' is-overdue' : ''}"><td data-label="Date">${esc(r.date)}</td><td data-label="Document">${esc(r.number)}</td><td data-label="Details">${esc(r.details)}${tags}</td><td data-label="Charged" class="num">${r.charged ? esc(money(r.charged, cur)) : ''}</td><td data-label="Paid" class="num">${r.paid ? esc(money(r.paid, cur)) : ''}</td><td data-label="Balance" class="num">${esc(money(r.balance, cur))}</td></tr>`);
+        + (r.note ? `<small class="ledger-note">${esc(r.note)}</small>` : '')
+        + rowActions(r);
+      const credit = r.paid || r.adjusted;
+      rows.push(`<tr class="ledger-${esc(r.kind)}${r.overdue ? ' is-overdue' : ''}"><td data-label="Date">${esc(r.date)}</td><td data-label="Document">${esc(r.number)}</td><td data-label="Details">${esc(r.details)}${tags}</td><td data-label="Charged" class="num">${r.charged ? esc(money(r.charged, cur)) : ''}</td><td data-label="Paid" class="num">${credit ? esc(money(credit, cur)) : ''}</td><td data-label="Balance" class="num">${esc(bal(r.balance))}</td></tr>`);
     });
     if (!st.rows.length) rows.push('<tr><td colspan="6" class="sub">No transactions in this period.</td></tr>');
     const overdue = st.overdue.amount > 0
@@ -69,12 +72,24 @@
         <label>From<input type="date" id="clientLedgerFrom" aria-label="Statement from date" value="${esc(ui.from)}" onchange="crmClientLedger.set('from',this.value)"></label>
         <label>To<input type="date" id="clientLedgerTo" aria-label="Statement to date" value="${esc(ui.to)}" onchange="crmClientLedger.set('to',this.value)"></label>
         <button type="button" class="primary ledger-download" onclick="crmClientLedger.download('${esc(clientId)}')">Download PDF</button>
+        <button type="button" class="ledger-send" onclick="crmClientLedger.sendWhatsApp('${esc(clientId)}')">WhatsApp</button>
+        <button type="button" class="ledger-send" onclick="crmClientLedger.sendEmail('${esc(clientId)}')">Email</button>
       </div>
       <div class="outsourcing-report-scroll"><table class="outsourcing-report-table ledger-table">
         <thead><tr><th>Date</th><th>Document</th><th>Details</th><th>Charged</th><th>Paid</th><th>Balance</th></tr></thead>
         <tbody>${rows.join('')}</tbody></table></div>
-      <p class="ledger-totals">Charged <b>${esc(money(st.totals.charged, cur))}</b> · Paid <b>${esc(money(st.totals.paid, cur))}</b> · Balance <b>${esc(money(st.totals.balance, cur))}</b></p>
+      <p class="ledger-totals">Charged <b>${esc(money(st.totals.charged, cur))}</b> · Paid <b>${esc(money(st.totals.paid, cur))}</b>${st.totals.adjusted ? ` · TDS &amp; adjustments <b>${esc(money(st.totals.adjusted, cur))}</b>` : ''} · Balance <b>${esc(bal(st.totals.balance))}</b></p>
       ${overdue}`;
+  }
+
+  // Invoice rows with money still due can be settled by TDS, discount or write-off; adjustments can be removed.
+  function rowActions(r) {
+    if (!window.crmAdjustments) return '';
+    if (r.kind === 'adjustment' && r.adjustmentId) return ` <button type="button" class="linklike ledger-row-action" onclick="crmAdjustments.remove('${esc(r.documentId)}','${esc(r.adjustmentId)}')">Remove</button>`;
+    if (r.kind !== 'invoice') return '';
+    const doc = (db.documents || []).find(d => d.id === r.documentId);
+    if (!doc || !(Number(totals(doc).balance) > 0.005)) return '';
+    return ` <button type="button" class="linklike ledger-row-action" onclick="crmAdjustments.open('${esc(r.documentId)}')">TDS / adjust</button>`;
   }
 
   function renderClientSection() {
@@ -115,19 +130,97 @@
     } catch (error) { return ''; }
   }
 
+  async function statementFile(client) {
+    const statement = engine.clientStatement(db, client.id, engineOptions({ currency: ui.currency, from: ui.from, to: ui.to }));
+    const jsPDF = await loadInvoicePdfLibrary();
+    const logo = await loadLogo();
+    const file = await window.createStatementPdf(statement, {
+      business: db.settings || {}, client, jsPDF, logo, profile: getPdfProfile('Invoice'),
+      from: ui.from, to: ui.to, today: today()
+    });
+    return { statement, file: new File([file], pdfFileName(client.name, statement.currency, ui.to), { type: 'application/pdf' }) };
+  }
+
+  function statementMessage(client, statement) {
+    const cur = statement.currency;
+    const due = engine.balanceText(statement.totals.balance, x => money(x, cur));
+    const period = ui.from || ui.to ? ` for ${ui.from || 'the start'} to ${ui.to || today()}` : '';
+    return `Hello ${client.contact || client.name},\n\nPlease find your statement of account${period} from ${(db.settings && db.settings.name) || "Eric's Designs"} attached.\nBalance: ${due}\n\nThank you.`;
+  }
+
+  function fileBase64(file) {
+    return new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(',')[1] || ''); r.onerror = reject; r.readAsDataURL(file); });
+  }
+
+  // WhatsApp: send through the WhatsApp integration when set up; otherwise share the PDF
+  // (phones) or download it and open the client's chat, like invoices do.
+  async function sendWhatsApp(clientId) {
+    const client = (db.clients || []).find(c => c.id === clientId);
+    if (!client) return;
+    let phone = String(client.phone || '').replace(/\D/g, '');
+    if (!phone) { toast('Add the client WhatsApp number, including country code, first.'); return; }
+    if (phone.length === 10) phone = '91' + phone;
+    try {
+      toast('Preparing the statement PDF…');
+      const { statement, file } = await statementFile(client);
+      const message = statementMessage(client, statement);
+      if (window.erpApi?.whatsappStatus && window.erpApi?.sendInvoiceWhatsApp) {
+        const ws = await window.erpApi.whatsappStatus().catch(() => ({}));
+        if (ws.configured) {
+          await window.erpApi.sendInvoiceWhatsApp({ to: phone, filename: file.name, mimeType: file.type, base64: await fileBase64(file), caption: `Statement of account · ${client.name}` });
+          toast('Statement sent on WhatsApp.');
+          return;
+        }
+      }
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ title: 'Statement of account', text: message, files: [file] }); return; }
+      downloadPdfFile(file);
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message + '\n\nThe statement PDF has been downloaded. Please attach it from your Downloads folder.')}`, '_blank', 'noopener');
+      toast('PDF downloaded. Attach it in the WhatsApp chat that opened.');
+    } catch (error) {
+      console.error('Statement WhatsApp error', error);
+      toast((error && error.message) || 'Could not prepare the statement for WhatsApp.');
+    }
+  }
+
+  // Email: compose in the CRM and send with the PDF attached through the connected Gmail.
+  function sendEmail(clientId) {
+    const client = (db.clients || []).find(c => c.id === clientId);
+    if (!client) return;
+    const cur = ui.currency === 'AED' ? 'AED' : 'INR';
+    const statement = engine.clientStatement(db, clientId, engineOptions({ currency: cur, from: ui.from, to: ui.to }));
+    const subject = `Statement of account · ${client.name}`;
+    modal('Email statement', `<label class="span2">To<input id="statement-email-to" type="email" value="${esc(client.email || '')}" required></label>
+      <label class="span2">Subject<input id="statement-email-subject" value="${esc(subject)}" required></label>
+      <label class="span2">Message<textarea id="statement-email-body" rows="7">${esc(statementMessage(client, statement))}</textarea></label>
+      <p class="sub span2">The statement PDF is attached automatically.</p>`, () => emailStatement(clientId));
+  }
+
+  async function emailStatement(clientId) {
+    const client = (db.clients || []).find(c => c.id === clientId);
+    const to = (document.getElementById('statement-email-to') || {}).value || '';
+    const subject = (document.getElementById('statement-email-subject') || {}).value || '';
+    const body = (document.getElementById('statement-email-body') || {}).value || '';
+    const error = document.getElementById('recordError');
+    if (!client || !to || !subject || !body) { if (error) error.textContent = 'Add a recipient, subject and message.'; return; }
+    const button = document.querySelector('#recordForm button[type="submit"]');
+    if (button) { button.disabled = true; button.textContent = 'Sending…'; }
+    try {
+      const { file } = await statementFile(client);
+      await window.erpApi.sendDocumentEmail({ to, subject, body, filename: file.name, mimeType: file.type, base64: await fileBase64(file) });
+      const email = { id: uid(), clientId, to, subject, body, sentAt: new Date().toISOString(), status: 'Sent' };
+      if (commitChange(() => { db.emailLog = Array.isArray(db.emailLog) ? db.emailLog : []; db.emailLog.push(email); }, `Emailed statement to ${to}`)) { closeSaved(); toast('Statement emailed.'); }
+    } catch (err) {
+      if (error) error.textContent = (err && err.message) || 'Could not send the email. Connect Gmail in Settings, or download the PDF and attach it yourself.';
+      if (button) { button.disabled = false; button.textContent = 'Save'; }
+    }
+  }
+
   async function download(clientId) {
     try {
       const client = (db.clients || []).find(c => c.id === clientId);
       if (!client) return;
       toast('Creating statement PDF…');
-      const statement = engine.clientStatement(db, clientId, engineOptions({ currency: ui.currency, from: ui.from, to: ui.to }));
-      const jsPDF = await loadInvoicePdfLibrary();
-      const logo = await loadLogo();
-      const file = await window.createStatementPdf(statement, {
-        business: db.settings || {}, client, jsPDF, logo, profile: getPdfProfile('Invoice'),
-        from: ui.from, to: ui.to, today: today()
-      });
-      const named = new File([file], pdfFileName(client.name, statement.currency, ui.to), { type: 'application/pdf' });
+      const { file: named } = await statementFile(client);
       downloadPdfFile(named);
       toast('Statement PDF downloaded.');
     } catch (error) {
@@ -267,7 +360,7 @@
     addNavButton();
   });
 
-  window.crmClientLedger = { open, set, search, sort, sortBy, download, pdfFileName, state: () => ({ clientId: ui.clientId, currency: ui.currency, from: ui.from, to: ui.to }) };
+  window.crmClientLedger = { open, set, search, sort, sortBy, download, sendWhatsApp, sendEmail, pdfFileName, state: () => ({ clientId: ui.clientId, currency: ui.currency, from: ui.from, to: ui.to }) };
 
   if (typeof window.render === 'function') {
     const renderBeforeLedger = window.render;

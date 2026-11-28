@@ -465,10 +465,12 @@
 
     const wDate = 1250, wDoc = 1400, wCh = 1500, wPd = 1500, wBal = 1600;
     const widths = [wDate, wDoc, width - wDate - wDoc - wCh - wPd - wBal, wCh, wPd, wBal];
-    const rows = [['', '', 'Opening balance', '', '', money(st.opening)]];
+    // A negative balance is money held for the client: show it as credit, like the statement PDF.
+    const bal = v => (Number(v) < -0.005 ? money(-Number(v)) + ' Cr' : money(Math.abs(Number(v) || 0) <= 0.005 ? 0 : v));
+    const rows = [['', '', 'Opening balance', '', '', bal(st.opening)]];
     (st.rows || []).forEach(r => rows.push([
       r.date || '', r.number || '', String(r.details || '') + (r.overdue ? ' (overdue)' : ''),
-      r.charged ? money(r.charged) : '', r.paid ? money(r.paid) : '', money(r.balance)
+      r.charged ? money(r.charged) : '', (r.paid || r.adjusted) ? money(r.paid || r.adjusted) : '', bal(r.balance)
     ]));
     if (!(st.rows || []).length) rows.push(['', '', 'No transactions in this period.', '', '', '']);
     body += dataTable(widths, ['DATE', 'DOCUMENT', 'DETAILS', 'CHARGED', 'PAID', 'BALANCE'], ['left', 'left', 'left', 'right', 'right', 'right'], rows, tableColor);
@@ -477,9 +479,10 @@
     body += para('', { after: 80, borderBottom: gold });
     body += totalsTable(width, [
       { label: 'Total charged', value: money(t.charged) },
-      { label: 'Total paid', value: money(t.paid) },
-      { label: 'Total balance due', value: money(t.balance), strong: true }
-    ], gold);
+      { label: 'Total paid', value: money(t.paid) }
+    ].concat(Number(t.adjusted) > 0 ? [{ label: 'TDS & adjustments', value: money(t.adjusted) }] : [], [
+      { label: Number(t.balance) < -0.005 ? 'Credit balance' : 'Total balance due', value: bal(t.balance), strong: true }
+    ]), gold);
     const od = st.overdue || { amount: 0, since: '' };
     if (num(od.amount) > 0) {
       body += text('Overdue as of ' + (o.today || '') + ': ' + money(od.amount) + (od.since ? ' (oldest due ' + od.since + ')' : ''), { bold: true, color: gold, align: 'right', before: 100, after: 60 });
