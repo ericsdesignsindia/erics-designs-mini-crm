@@ -31,7 +31,10 @@
   };
 
   // Per-client statement filters (kept while the owner stays on that client).
-  const ui = { clientId: '', currency: '', from: '', to: '' };
+  const ui = { clientId: '', currency: '', from: '', to: '', preset: 'all' };
+  const PRESET_LABELS = { all: 'All dates', 'this-month': 'This month', 'last-month': 'Last month', 'this-quarter': 'This quarter', 'this-fy': 'This financial year', 'last-fy': 'Last financial year', custom: 'Custom dates' };
+  const AGING_LABELS = { current: 'Not yet due', d1_30: '1–30 days', d31_60: '31–60 days', d61_90: '61–90 days', d90_plus: '90+ days' };
+  const dayText = n => n === 1 ? '1 day' : n + ' days';
   // Overview search and sort.
   const overviewUi = { search: '', key: 'name', dir: 'asc' };
 
@@ -45,7 +48,7 @@
       return '<div class="panel-head"><h3>Ledger</h3></div><p class="sub">No invoices or payments for this client yet.</p>';
     }
     // open() sets ui.clientId and ui.currency first, so a row's currency survives here.
-    if (ui.clientId !== clientId) { ui.clientId = clientId; ui.currency = currencies[0]; ui.from = ''; ui.to = ''; }
+    if (ui.clientId !== clientId) { ui.clientId = clientId; ui.currency = currencies[0]; ui.from = ''; ui.to = ''; ui.preset = 'all'; }
     if (!currencies.includes(ui.currency)) ui.currency = currencies[0];
     const st = engine.clientStatement(db, clientId, engineOptions({ currency: ui.currency, from: ui.from, to: ui.to }));
     const cur = st.currency;
@@ -55,7 +58,7 @@
       rows.push(`<tr class="ledger-opening"><td data-label="Date">${esc(ui.from || '')}</td><td data-label="Document"></td><td data-label="Details">Opening balance</td><td data-label="Charged" class="num"></td><td data-label="Paid" class="num"></td><td data-label="Balance" class="num">${esc(bal(st.opening))}</td></tr>`);
     }
     st.rows.forEach(r => {
-      const tags = (r.overdue ? ' <span class="ledger-tag is-overdue">Overdue</span>' : '')
+      const tags = (r.overdue ? ` <span class="ledger-tag is-overdue">Overdue · ${esc(dayText(r.daysOverdue || 0))}</span>` : '')
         + (r.note ? `<small class="ledger-note">${esc(r.note)}</small>` : '')
         + rowActions(r);
       const credit = r.paid || r.adjusted;
@@ -63,12 +66,15 @@
     });
     if (!st.rows.length) rows.push('<tr><td colspan="6" class="sub">No transactions in this period.</td></tr>');
     const overdue = st.overdue.amount > 0
-      ? `<p class="ledger-overdue-summary">Overdue as of ${esc(today())}: <b>${esc(money(st.overdue.amount, cur))}</b>${st.overdue.since ? ` (oldest due ${esc(st.overdue.since)})` : ''}</p>`
+      ? `<p class="ledger-overdue-summary">Overdue as of ${esc(today())}: <b>${esc(money(st.overdue.amount, cur))}</b>${st.overdue.since ? ` (oldest due ${esc(st.overdue.since)}, ${esc(dayText(st.overdue.days || 0))} ago)` : ''}</p>`
       : '';
+    const presetOptions = Object.entries(PRESET_LABELS).filter(([k]) => k !== 'custom' || ui.preset === 'custom').map(([k, label]) => `<option value="${k}"${k === ui.preset ? ' selected' : ''}>${esc(label)}</option>`).join('');
+    const agingLine = agingHtml(st.aging, cur);
     const options = currencies.map(c => `<option value="${c}"${c === ui.currency ? ' selected' : ''}>${c}</option>`).join('');
     return `<div class="panel-head"><h3>Ledger</h3></div>
       <div class="ledger-controls">
         <label>Currency<select id="clientLedgerCurrency" aria-label="Statement currency" onchange="crmClientLedger.set('currency',this.value)">${options}</select></label>
+        <label>Period<select id="clientLedgerPreset" aria-label="Statement period" onchange="crmClientLedger.preset(this.value)">${presetOptions}</select></label>
         <label>From<input type="date" id="clientLedgerFrom" aria-label="Statement from date" value="${esc(ui.from)}" onchange="crmClientLedger.set('from',this.value)"></label>
         <label>To<input type="date" id="clientLedgerTo" aria-label="Statement to date" value="${esc(ui.to)}" onchange="crmClientLedger.set('to',this.value)"></label>
         <button type="button" class="primary ledger-download" onclick="crmClientLedger.download('${esc(clientId)}')">Download PDF</button>
@@ -79,7 +85,15 @@
         <thead><tr><th>Date</th><th>Document</th><th>Details</th><th>Charged</th><th>Paid</th><th>Balance</th></tr></thead>
         <tbody>${rows.join('')}</tbody></table></div>
       <p class="ledger-totals">Charged <b>${esc(money(st.totals.charged, cur))}</b> · Paid <b>${esc(money(st.totals.paid, cur))}</b>${st.totals.adjusted ? ` · TDS &amp; adjustments <b>${esc(money(st.totals.adjusted, cur))}</b>` : ''} · Balance <b>${esc(bal(st.totals.balance))}</b></p>
-      ${overdue}`;
+      ${overdue}${agingLine}`;
+  }
+
+  // Unpaid invoice balances by how long they are past due.
+  function agingHtml(aging, cur) {
+    if (!aging) return '';
+    const keys = Object.keys(AGING_LABELS);
+    if (!keys.some(k => aging[k] > 0)) return '';
+    return `<p class="ledger-aging">${keys.map(k => `<span class="ledger-aging-${k}${aging[k] > 0 ? ' has-amount' : ''}">${esc(AGING_LABELS[k])} <b>${esc(money(aging[k], cur))}</b></span>`).join('')}</p>`;
   }
 
   // Invoice rows with money still due can be settled by TDS, discount or write-off; adjustments can be removed.
@@ -234,6 +248,14 @@
   function set(key, value) {
     if (key !== 'currency' && key !== 'from' && key !== 'to') return;
     ui[key] = String(value || '');
+    if (key !== 'currency') ui.preset = ui.from || ui.to ? 'custom' : 'all';
+    refreshClientSection();
+  }
+
+  function preset(value) {
+    if (!Object.prototype.hasOwnProperty.call(PRESET_LABELS, value) || value === 'custom') return;
+    const range = engine.presetRange(value, today());
+    ui.preset = value; ui.from = range.from; ui.to = range.to;
     refreshClientSection();
   }
 
@@ -246,9 +268,10 @@
     paid: (a, b) => a.paid - b.paid,
     outstanding: (a, b) => a.outstanding - b.outstanding,
     overdue: (a, b) => a.overdue - b.overdue,
+    oldestOverdueDays: (a, b) => (a.oldestOverdueDays || 0) - (b.oldestOverdueDays || 0),
     lastPayment: (a, b) => String(a.lastPayment || '').localeCompare(String(b.lastPayment || ''))
   };
-  const COLUMNS = [['name', 'Client'], ['currency', 'Currency'], ['invoiced', 'Invoiced'], ['paid', 'Paid'], ['outstanding', 'Outstanding'], ['overdue', 'Overdue'], ['lastPayment', 'Last payment']];
+  const COLUMNS = [['name', 'Client'], ['currency', 'Currency'], ['invoiced', 'Invoiced'], ['paid', 'Paid'], ['outstanding', 'Outstanding'], ['overdue', 'Overdue'], ['oldestOverdueDays', 'Days overdue'], ['lastPayment', 'Last payment']];
 
   function tableHtml(overview) {
     const needle = overviewUi.search.trim().toLowerCase();
@@ -272,15 +295,16 @@
         <td data-label="Paid" class="num">${esc(money(r.paid, r.currency))}</td>
         <td data-label="Outstanding" class="num">${esc(money(r.outstanding, r.currency))}</td>
         <td data-label="Overdue" class="num${r.overdue > 0 ? ' is-overdue' : ''}">${esc(money(r.overdue, r.currency))}</td>
+        <td data-label="Days overdue" class="num${r.oldestOverdueDays > 60 ? ' is-overdue' : ''}">${r.oldestOverdueDays > 0 ? esc(r.oldestOverdueDays) : '—'}</td>
         <td data-label="Last payment">${esc(r.lastPayment || '—')}</td>
-      </tr>`).join('') || '<tr><td colspan="7" class="sub">No clients match your search.</td></tr>';
+      </tr>`).join('') || '<tr><td colspan="8" class="sub">No clients match your search.</td></tr>';
     return `${sortSelect}<div class="outsourcing-report-scroll"><table class="outsourcing-report-table ledger-table ledger-overview-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
   function totalsHtml(overview) {
     const cards = ['INR', 'AED'].filter(c => overview.totals && overview.totals[c]).map(c => {
       const t = overview.totals[c];
-      return `<div class="ledger-total ledger-total-${c}"><b>${c}</b><span>Invoiced ${esc(money(t.invoiced, c))}</span><span>Paid ${esc(money(t.paid, c))}</span><span>Outstanding ${esc(money(t.outstanding, c))}</span><span>Overdue ${esc(money(t.overdue, c))}</span></div>`;
+      return `<div class="ledger-total ledger-total-${c}"><b>${c}</b><span>Invoiced ${esc(money(t.invoiced, c))}</span><span>Paid ${esc(money(t.paid, c))}</span><span>Outstanding ${esc(money(t.outstanding, c))}</span><span>Overdue ${esc(money(t.overdue, c))}</span></div>${agingHtml(t.aging, c)}`;
     });
     return cards.length ? `<div class="ledger-totals-grid">${cards.join('')}</div>` : '';
   }
@@ -323,7 +347,7 @@
   function open(clientId, currency) {
     ui.clientId = clientId;
     ui.currency = currency === 'AED' ? 'AED' : 'INR';
-    ui.from = ''; ui.to = '';
+    ui.from = ''; ui.to = ''; ui.preset = 'all';
     selectedClient = clientId;
     view = 'Clients';
     draft = null;
@@ -362,7 +386,7 @@
     addNavButton();
   });
 
-  window.crmClientLedger = { open, set, search, sort, sortBy, download, sendWhatsApp, sendEmail, pdfFileName, state: () => ({ clientId: ui.clientId, currency: ui.currency, from: ui.from, to: ui.to }) };
+  window.crmClientLedger = { open, set, preset, search, sort, sortBy, download, sendWhatsApp, sendEmail, pdfFileName, state: () => ({ clientId: ui.clientId, currency: ui.currency, from: ui.from, to: ui.to }) };
 
   if (typeof window.render === 'function') {
     const renderBeforeLedger = window.render;

@@ -1902,3 +1902,10 @@ html body #app .client-ledger .ledger-controls .ledger-send{min-height:44px!impo
 html body #app .client-ledger .ledger-row-action{margin-left:8px!important;font-size:12px!important;min-height:auto!important;padding:2px 6px!important;text-decoration:underline}
 html body #app .client-ledger tr.ledger-adjustment td{color:var(--muted,#8a94a6)}
 @media (max-width:560px){html body #app .client-ledger .ledger-controls .ledger-send{flex:1 1 45%!important}}
+
+/* Ledger ageing (2026-11-28) */
+html body #app .ledger-aging{display:flex!important;flex-wrap:wrap!important;gap:6px 14px!important;margin:8px 0 0!important;font-size:13px!important}
+html body #app .ledger-aging span{opacity:.55}
+html body #app .ledger-aging span.has-amount{opacity:1}
+html body #app .ledger-aging .ledger-aging-d61_90.has-amount b,html body #app .ledger-aging .ledger-aging-d90_plus.has-amount b{color:#e5533d}
+html body #app .ledger-totals-grid .ledger-aging{grid-column:1/-1}

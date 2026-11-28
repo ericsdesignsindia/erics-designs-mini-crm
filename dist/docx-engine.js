@@ -469,7 +469,7 @@
     const bal = v => (Number(v) < -0.005 ? money(-Number(v)) + ' Cr' : money(Math.abs(Number(v) || 0) <= 0.005 ? 0 : v));
     const rows = [['', '', 'Opening balance', '', '', bal(st.opening)]];
     (st.rows || []).forEach(r => rows.push([
-      r.date || '', r.number || '', String(r.details || '') + (r.overdue ? ' (overdue)' : ''),
+      r.date || '', r.number || '', String(r.details || '') + (r.overdue ? ' (overdue' + (r.daysOverdue ? ' ' + r.daysOverdue + (r.daysOverdue === 1 ? ' day' : ' days') : '') + ')' : ''),
       r.charged ? money(r.charged) : '', (r.paid || r.adjusted) ? money(r.paid || r.adjusted) : '', bal(r.balance)
     ]));
     if (!(st.rows || []).length) rows.push(['', '', 'No transactions in this period.', '', '', '']);

@@ -184,7 +184,7 @@ test('overdue', () => {
 
 test('no overdue gives zero and empty since', () => {
   const r = clientStatement(stateOf(inv()), 'c1', opts());
-  assert.deepEqual(r.overdue, { amount: 0, since: '' });
+  assert.deepEqual(r.overdue, { amount: 0, since: '', days: 0 });
 });
 
 test('overview totals per currency', () => {
@@ -200,14 +200,14 @@ test('overview totals per currency', () => {
   const o = overview(s, { today: TODAY, totalsFn, statusFn });
   assert.equal(o.rows.length, 2);
   const a = o.rows.find(x => x.clientId === 'c1');
-  assert.deepEqual(a, { clientId: 'c1', name: 'Alpha', currency: 'INR', invoiced: 12000, paid: 5000, adjusted: 0, outstanding: 7000, overdue: 7000, lastPayment: '2026-11-05' });
+  assert.deepEqual(a, { clientId: 'c1', name: 'Alpha', currency: 'INR', invoiced: 12000, paid: 5000, adjusted: 0, outstanding: 7000, overdue: 7000, oldestOverdueDays: 16, aging: { current: 0, d1_30: 7000, d31_60: 0, d61_90: 0, d90_plus: 0 }, lastPayment: '2026-11-05' });
   const b = o.rows.find(x => x.clientId === 'c2');
   assert.equal(b.currency, 'AED');
   assert.equal(b.outstanding, 600);
   assert.equal(b.overdue, 0);
   assert.equal(b.lastPayment, '2026-11-15');
-  assert.deepEqual(o.totals.INR, { invoiced: 12000, paid: 5000, adjusted: 0, outstanding: 7000, overdue: 7000 });
-  assert.deepEqual(o.totals.AED, { invoiced: 1000, paid: 400, adjusted: 0, outstanding: 600, overdue: 0 });
+  assert.deepEqual(o.totals.INR, { invoiced: 12000, paid: 5000, adjusted: 0, outstanding: 7000, overdue: 7000, aging: { current: 0, d1_30: 7000, d31_60: 0, d61_90: 0, d90_plus: 0 } });
+  assert.deepEqual(o.totals.AED, { invoiced: 1000, paid: 400, adjusted: 0, outstanding: 600, overdue: 0, aging: { current: 600, d1_30: 0, d31_60: 0, d61_90: 0, d90_plus: 0 } });
 });
 
 test('overview counts advance once and includes advance-only clients', () => {
@@ -242,7 +242,7 @@ test('marked paid without payment is flagged under the real status() with a past
   assert.equal(r.rows[0].charged, 12000);
   assert.equal(r.rows[0].overdue, true);
   assert.equal(r.totals.balance, 12000);
-  assert.deepEqual(r.overdue, { amount: 12000, since: '2026-10-01' });
+  assert.deepEqual(r.overdue, { amount: 12000, since: '2026-10-01', days: 56 });
 });
 
 test('invoice with no project and no items prints just Invoice', () => {
@@ -300,4 +300,36 @@ test('balance text shows credit as Cr, never a minus sign', () => {
   assert.equal(ledger.balanceText(-26500, m), 'INR 26500.00 Cr');
   assert.equal(ledger.balanceText(7000, m), 'INR 7000.00');
   assert.equal(ledger.balanceText(-0.001, m), 'INR 0.00');
+});
+
+test('ageing puts each unpaid invoice balance in one bucket by days past due', () => {
+  const inv = (id, due, total) => ({ id, type: 'Invoice', number: id, date: '2026-01-01', due, client: { id: 'c1' }, items: [], payments: [], total });
+  const state = { clients: [{ id: 'c1', name: 'Alpha' }], documents: [
+    inv('A', '2026-12-10', 100), // not yet due
+    inv('B', '2026-11-28', 200), // due today: current
+    inv('C', '2026-11-27', 300), // 1 day
+    inv('D', '2026-10-29', 400), // 30 days
+    inv('E', '2026-10-28', 500), // 31 days
+    inv('F', '2026-08-30', 600), // 90 days
+    inv('G', '2026-08-29', 700)  // 91 days
+  ] };
+  const totalsFn = d => ({ total: d.total, paid: 0, balance: d.total });
+  const o = ledger.overview(state, { today: '2026-11-28', totalsFn, statusFn: () => 'Sent' });
+  assert.deepEqual(o.rows[0].aging, { current: 300, d1_30: 700, d31_60: 500, d61_90: 600, d90_plus: 700 });
+  assert.equal(o.rows[0].oldestOverdueDays, 91);
+  const s = ledger.clientStatement(state, 'c1', { currency: 'INR', today: '2026-11-28', totalsFn, statusFn: () => 'Sent' });
+  assert.equal(s.rows.find(r => r.number === 'G').daysOverdue, 91);
+  assert.equal(s.overdue.days, 91);
+});
+
+test('date presets follow the Indian financial year', () => {
+  const p = ledger.presetRange;
+  assert.deepEqual(p('this-month', '2026-11-28'), { from: '2026-11-01', to: '2026-11-30' });
+  assert.deepEqual(p('last-month', '2026-01-15'), { from: '2025-12-01', to: '2025-12-31' });
+  assert.deepEqual(p('last-month', '2026-03-10'), { from: '2026-02-01', to: '2026-02-28' });
+  assert.deepEqual(p('this-quarter', '2026-11-28'), { from: '2026-10-01', to: '2026-12-31' });
+  assert.deepEqual(p('this-fy', '2026-11-28'), { from: '2026-04-01', to: '2027-03-31' });
+  assert.deepEqual(p('this-fy', '2026-02-10'), { from: '2025-04-01', to: '2026-03-31' });
+  assert.deepEqual(p('last-fy', '2026-11-28'), { from: '2025-04-01', to: '2026-03-31' });
+  assert.deepEqual(p('all', '2026-11-28'), { from: '', to: '' });
 });

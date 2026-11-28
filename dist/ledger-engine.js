@@ -17,6 +17,19 @@
   const KIND_ORDER = { invoice: 0, payment: 1, advance: 1, adjustment: 2 };
   const ADJUSTMENT_LABELS = { TDS: 'TDS deducted', Discount: 'Discount allowed', 'Write-off': 'Written off' };
 
+  // Whole days between two YYYY-MM-DD dates (UTC, so time zones never shift a day).
+  const dayNumber = d => Math.floor(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000);
+  const daysBetween = (from, to) => (/^\d{4}-\d{2}-\d{2}/.test(from || '') && /^\d{4}-\d{2}-\d{2}/.test(to || '') ? dayNumber(to) - dayNumber(from) : 0);
+  const AGING_BUCKETS = ['current', 'd1_30', 'd31_60', 'd61_90', 'd90_plus'];
+  const emptyAging = () => ({ current: 0, d1_30: 0, d31_60: 0, d61_90: 0, d90_plus: 0 });
+  function agingBucket(daysOverdue) {
+    if (daysOverdue <= 0) return 'current';
+    if (daysOverdue <= 30) return 'd1_30';
+    if (daysOverdue <= 60) return 'd31_60';
+    if (daysOverdue <= 90) return 'd61_90';
+    return 'd90_plus';
+  }
+
   const currencyOf = doc => (doc && doc.currency === 'AED' ? 'AED' : 'INR');
   const nameKey = name => String(name == null ? '' : name).trim().toLowerCase();
 
@@ -90,6 +103,7 @@
     const entries = [];
     let overdueAmount = 0;
     let overdueSince = '';
+    const aging = emptyAging();
 
     invoices.forEach(doc => {
       const t = totalsFn(doc) || {};
@@ -101,8 +115,14 @@
         details: invoiceDetails(doc),
         charged: total, paid: 0, kind: 'invoice'
       };
+      if (balance > EPSILON) {
+        const days = doc.due ? daysBetween(String(doc.due), today) : 0;
+        const bucket = agingBucket(days);
+        aging[bucket] = round2(aging[bucket] + balance);
+      }
       if (doc.due && String(doc.due) < today && balance > EPSILON) {
         entry.overdue = true;
+        entry.daysOverdue = daysBetween(String(doc.due), today);
         overdueAmount = round2(overdueAmount + balance);
         if (!overdueSince || String(doc.due) < overdueSince) overdueSince = String(doc.due);
       }
@@ -142,7 +162,7 @@
     });
 
     entries.sort((a, b) => a.date.localeCompare(b.date) || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
-    return { entries, overdueAmount, overdueSince };
+    return { entries, overdueAmount, overdueSince, aging };
   }
 
   function clientCurrencies(state, clientId, opts) {
@@ -157,7 +177,7 @@
     const o = opts || {};
     const currency = o.currency === 'AED' ? 'AED' : 'INR';
     const today = o.today || '';
-    const { entries, overdueAmount, overdueSince } = buildEntries(state, clientId, currency, o.totalsFn, o.statusFn, today);
+    const { entries, overdueAmount, overdueSince, aging } = buildEntries(state, clientId, currency, o.totalsFn, o.statusFn, today);
     let opening = 0;
     const rows = [];
     let charged = 0;
@@ -177,7 +197,8 @@
     return {
       currency, opening, rows,
       totals: { charged, paid, adjusted, balance: rows.length ? balance : opening },
-      overdue: { amount: overdueAmount, since: overdueSince }
+      overdue: { amount: overdueAmount, since: overdueSince, days: overdueSince ? daysBetween(overdueSince, today) : 0 },
+      aging
     };
   }
 
@@ -202,7 +223,7 @@
     const rows = [];
     const totals = {};
     [...seen.values()].forEach(({ clientId, currency, name }) => {
-      const { entries, overdueAmount } = buildEntries(state, clientId, currency, o.totalsFn, o.statusFn, today, byClient.get(clientId) || []);
+      const { entries, overdueAmount, overdueSince, aging } = buildEntries(state, clientId, currency, o.totalsFn, o.statusFn, today, byClient.get(clientId) || []);
       if (!entries.length) return;
       let invoiced = 0;
       let paid = 0;
@@ -214,23 +235,43 @@
         adjusted = round2(adjusted + num(e.adjusted));
         if (e.paid && e.date > lastPayment) lastPayment = e.date;
       });
-      const row = { clientId, name, currency, invoiced, paid, adjusted, outstanding: round2(invoiced - paid - adjusted), overdue: overdueAmount, lastPayment };
+      const row = { clientId, name, currency, invoiced, paid, adjusted, outstanding: round2(invoiced - paid - adjusted), overdue: overdueAmount, oldestOverdueDays: overdueSince ? daysBetween(overdueSince, today) : 0, aging, lastPayment };
       rows.push(row);
-      const t = totals[currency] || (totals[currency] = { invoiced: 0, paid: 0, adjusted: 0, outstanding: 0, overdue: 0 });
+      const t = totals[currency] || (totals[currency] = { invoiced: 0, paid: 0, adjusted: 0, outstanding: 0, overdue: 0, aging: emptyAging() });
       t.invoiced = round2(t.invoiced + row.invoiced);
       t.paid = round2(t.paid + row.paid);
       t.adjusted = round2(t.adjusted + row.adjusted);
       t.outstanding = round2(t.outstanding + row.outstanding);
       t.overdue = round2(t.overdue + row.overdue);
+      AGING_BUCKETS.forEach(k => { t.aging[k] = round2(t.aging[k] + aging[k]); });
     });
     rows.sort((a, b) => a.name.localeCompare(b.name) || a.currency.localeCompare(b.currency));
     return { rows, totals };
   }
 
+  // Date range presets. India's financial year runs 1 April to 31 March.
+  const PRESETS = ['all', 'this-month', 'last-month', 'this-quarter', 'this-fy', 'last-fy'];
+  function presetRange(preset, today) {
+    if (!/^\d{4}-\d{2}-\d{2}/.test(today || '')) return { from: '', to: '' };
+    const y = +today.slice(0, 4), m = +today.slice(5, 7);
+    const pad = n => String(n).padStart(2, '0');
+    const lastDay = (yy, mm) => new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+    const range = (y1, m1, y2, m2) => ({ from: y1 + '-' + pad(m1) + '-01', to: y2 + '-' + pad(m2) + '-' + pad(lastDay(y2, m2)) });
+    const fyStart = m >= 4 ? y : y - 1;
+    switch (preset) {
+      case 'this-month': return range(y, m, y, m);
+      case 'last-month': return m === 1 ? range(y - 1, 12, y - 1, 12) : range(y, m - 1, y, m - 1);
+      case 'this-quarter': { const q = Math.floor((m - 1) / 3) * 3 + 1; return range(y, q, y, q + 2); }
+      case 'this-fy': return range(fyStart, 4, fyStart + 1, 3);
+      case 'last-fy': return range(fyStart - 1, 4, fyStart, 3);
+      default: return { from: '', to: '' };
+    }
+  }
+
   // Statement balance text: a negative balance is money held for the client (credit).
   function balanceText(value, moneyFn) { return num(value) < -EPSILON ? moneyFn(-num(value)) + ' Cr' : moneyFn(Math.abs(num(value)) <= EPSILON ? 0 : value); }
 
-  const api = { clientStatement, clientCurrencies, overview, balanceText, ADJUSTMENT_LABELS };
+  const api = { clientStatement, clientCurrencies, overview, balanceText, ADJUSTMENT_LABELS, presetRange, PRESETS, AGING_BUCKETS, daysBetween };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.crmLedger = api;
 })(typeof window !== 'undefined' ? window : globalThis);

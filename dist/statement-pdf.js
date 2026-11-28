@@ -119,7 +119,7 @@
     row({ date: '', number: '', details: 'Opening balance', charged: 0, paid: 0, balance: st.opening }, { bold: true });
     (st.rows || []).forEach(r => row({
       date: r.date, number: r.number,
-      details: String(r.details || '') + (r.overdue ? ' (overdue)' : ''),
+      details: String(r.details || '') + (r.overdue ? ' (overdue' + (r.daysOverdue ? ' ' + r.daysOverdue + (r.daysOverdue === 1 ? ' day' : ' days') : '') + ')' : ''),
       charged: r.charged, paid: num(r.paid) || num(r.adjusted), balance: r.balance
     }));
     if (!(st.rows || []).length) {
