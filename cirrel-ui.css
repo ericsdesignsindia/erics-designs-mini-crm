@@ -1913,7 +1913,7 @@ html body #app .ledger-totals-grid .ledger-aging{grid-column:1/-1}
 /* Monthly retainers (2026-12-02) */
 html body #recordModal #ret-lines{display:grid!important;gap:10px!important}
 html body #recordModal .retainer-line{display:grid!important;grid-template-columns:2fr 1fr!important;gap:8px 12px!important;padding:10px!important;border:1px solid rgba(127,140,160,.25)!important;border-radius:10px!important}
-html body #recordModal .retainer-line .span2{grid-column:1/-1}
+html body #recordModal .retainer-line .full{grid-column:1/-1}
 html body #app .retainer-table .retainer-actions{white-space:nowrap}
 html body #app .retainer-table .retainer-actions .smallbtn{margin-left:4px;min-height:36px}
 html body #app .retainer-table tr.is-stopped td,html body #app .retainer-table tr.is-ended td{opacity:.6}

@@ -61,7 +61,7 @@
     return `<div class="retainer-line" data-line="${i}">
       <label>Service<input class="ret-name" value="${esc(it.name || '')}" placeholder="e.g. SEO" aria-label="Service ${i + 1}"></label>
       <label>Monthly amount<input class="ret-amount" type="number" min="0" step="0.01" value="${esc(it.amount || '')}" aria-label="Monthly amount ${i + 1}"></label>
-      <label class="span2">Description (optional)<input class="ret-desc" value="${esc(it.description || '')}" placeholder="What is included each month" aria-label="Description ${i + 1}"></label>
+      <label class="full">Description (optional)<input class="ret-desc" value="${esc(it.description || '')}" placeholder="What is included each month" aria-label="Description ${i + 1}"></label>
     </div>`;
   }
 
@@ -77,15 +77,15 @@
     modal(found ? 'Edit retainer' : 'New monthly retainer', `
       <label>Client<select id="ret-client" ${started ? 'disabled' : ''}>${clients.map(c => `<option value="${esc(c.id)}"${c.id === r.clientId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
       <label>Name (optional)<input id="ret-title" value="${esc(r.title)}" placeholder="e.g. Digital marketing retainer"></label>
-      <div class="span2" id="ret-lines">${(r.items.length ? r.items : [{}]).map(lineRow).join('')}</div>
-      <div class="span2"><button type="button" class="linklike" onclick="crmRetainerUi.addLine()">+ Add another service</button></div>
+      <div class="full" id="ret-lines">${(r.items.length ? r.items : [{}]).map(lineRow).join('')}</div>
+      <div class="full"><button type="button" class="linklike" onclick="crmRetainerUi.addLine()">+ Add another service</button></div>
       <label>First billing date<input id="ret-start" type="date" value="${esc(r.startDate)}" ${started ? 'disabled' : ''} required></label>
       <label>Duration (months)<input id="ret-months" type="number" min="1" max="120" step="1" value="${esc(r.months == null ? '' : r.months)}" placeholder="Blank = until stopped"></label>
       <label>Currency<select id="ret-currency"><option${r.currency !== 'AED' ? ' selected' : ''}>INR</option><option${r.currency === 'AED' ? ' selected' : ''}>AED</option></select></label>
       <label>GST / tax %<input id="ret-tax" type="number" min="0" max="100" step="0.01" value="${esc(r.tax)}"></label>
       <label>Payment due (days after invoice)<input id="ret-due" type="number" min="0" max="120" step="1" value="${esc(r.dueDays)}"></label>
-      <p class="sub span2" id="ret-preview"></p>
-      <p class="sub span2">Each month an invoice is created on the billing date for the month that starts (in advance), ready to send. ${started ? 'Changes apply to the next invoices; invoices already created stay as they are.' : ''}</p>`,
+      <p class="sub full" id="ret-preview"></p>
+      <p class="sub full">Each month an invoice is created on the billing date for the month that starts (in advance), ready to send. ${started ? 'Changes apply to the next invoices; invoices already created stay as they are.' : ''}</p>`,
       () => save(r.id, !found));
     document.getElementById('recordForm').addEventListener('input', preview);
     preview();
