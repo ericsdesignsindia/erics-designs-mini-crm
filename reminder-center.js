@@ -49,7 +49,8 @@
         const t = totals(doc) || {};
         return {
           kind: doc.type === 'Proforma' ? 'Proforma' : 'Invoice',
-          number: doc.number, date: doc.date, due: doc.due, project: doc.project || '',
+          number: doc.number, date: doc.date, due: doc.due,
+          project: doc.project || (doc.items || []).map(i => i && i.name).filter(Boolean).slice(0, 3).join(', '),
           total: Number(t.total) || 0, paid: Number(t.paid) || 0, adjusted: Number(t.adjusted) || 0,
           balance: core.balance(doc), stage: stageOf.get(doc.id)
         };
