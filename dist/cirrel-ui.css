@@ -1918,3 +1918,12 @@ html body #app .retainer-table .retainer-actions{white-space:nowrap}
 html body #app .retainer-table .retainer-actions .smallbtn{margin-left:4px;min-height:36px}
 html body #app .retainer-table tr.is-stopped td,html body #app .retainer-table tr.is-ended td{opacity:.6}
 @media (max-width:560px){html body #recordModal .retainer-line{grid-template-columns:1fr!important}html body #app .retainer-table .retainer-actions .smallbtn{min-height:44px}}
+
+/* Ready-to-send payment reminders (2026-12-07) */
+html body #app .reminder-center .reminder-card{border:1px solid rgba(127,140,160,.25)!important;border-radius:12px!important;padding:14px!important;margin-top:12px!important;display:grid!important;gap:10px!important}
+html body #app .reminder-center .reminder-card header{display:flex!important;justify-content:space-between!important;align-items:flex-start!important;gap:12px!important}
+html body #app .reminder-center .reminder-card header small{display:block;opacity:.75;margin-top:2px}
+html body #app .reminder-center .reminder-total{font-size:18px!important;white-space:nowrap}
+html body #app .reminder-center .reminder-text{width:100%!important;min-height:220px!important;font:13px/1.5 inherit!important;resize:vertical!important}
+html body #app .reminder-center .reminder-actions{display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important}
+html body #app .reminder-center .reminder-actions button{min-height:44px!important}

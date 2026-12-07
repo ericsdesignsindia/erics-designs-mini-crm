@@ -48,7 +48,7 @@
   function pendingRows(){
     const documents=db.documents||[],activeInvoices=documents.filter(item=>item.type==='Invoice'&&!['Cancelled','Draft'].includes(item.status));
     const proformaAlreadyInvoiced=proforma=>activeInvoices.some(invoice=>invoice.sourceId===proforma.id||invoice.rootId===proforma.id);
-    return documents.filter(documentRow=>['Invoice','Proforma'].includes(documentRow.type)&&!['Cancelled','Draft'].includes(documentRow.status)&&balance(documentRow)>0&&!(documentRow.type==='Proforma'&&proformaAlreadyInvoiced(documentRow)))
+    return documents.filter(documentRow=>['Invoice','Proforma'].includes(documentRow.type)&&!['Cancelled','Draft'].includes(documentRow.status)&&balance(documentRow)>0&&!(documentRow.status==='Paid'&&!(documentRow.payments||[]).length)&&!(documentRow.type==='Proforma'&&proformaAlreadyInvoiced(documentRow)))
       .map(documentRow=>({documentRow,completionDate:inferredCompletionDate(documentRow)}))
       .sort((a,b)=>String(a.documentRow.due||'').localeCompare(String(b.documentRow.due||'')));
   }
@@ -60,7 +60,7 @@
     return String(source||'').replace(/\{\{\s*([a-z_]+)\s*\}\}/gi,(match,key)=>values[key.toLowerCase()]??match);
   }
   function datesAndNext(documentRow){
-    const reminder=documentRow.paymentReminder||{completionDate:inferredCompletionDate(documentRow),sent:{}},dates=scheduledDates(reminder.completionDate,reminder.sent||{});
+    const reminder=documentRow.paymentReminder||{completionDate:inferredCompletionDate(documentRow),sent:{}},dates=scheduledDates(reminder.completionDate||(documentRow.due?addCalendarDays(documentRow.due,1-STAGES[0].delay):''),reminder.sent||{});
     const next=dates.find(item=>!reminder.sent[item.key]);
     return {reminder,dates,next,due:next?.due||''};
   }
@@ -120,6 +120,9 @@
       pdf.save(`${documentRow.number||'invoice'}-${stage}-payment-reminder.pdf`);toast('Branded reminder PDF downloaded. It has not been marked as sent.')
     }catch(error){console.error('Payment reminder PDF failed',error);toast('Could not create the PDF. Please try again.')}};
   window.recordPaymentReminderSent=function(id,stage){const documentRow=rowFor(id);if(!documentRow||!STAGES.some(item=>item.key===stage))return;const {next,due}=datesAndNext(documentRow);if(next?.key!==stage||!due||due>today())return toast('This stage is not due yet.');const label=STAGES.find(item=>item.key===stage).label;if(!confirm(`Record the ${label.toLowerCase()} for ${documentRow.number} as sent today? This only updates the reminder history; it does not send an email.`))return;commitChange(()=>{ensureReminder(documentRow).sent[stage]=today()},`Recorded ${label.toLowerCase()} as sent for ${documentRow.number}`)};
+
+  // Shared with reminder-center.js (ready-to-send reminder messages).
+  window.crmPaymentReminderCore={STAGES,pendingRows,datesAndNext,ensureReminder,balance,clientFor,currency};
 
   const accountBeforeReminders=accounts;
   accounts=function(){const page=accountBeforeReminders();const callToAction=`<section class="panel payment-reminder-entry"><div><div class="eyebrow">CLIENT COLLECTIONS</div><h2>Payment reminders</h2><p class="sub">Prepare staged PDF reminders for unpaid invoices and proforma advances.</p></div><button class="primary" onclick="nav('Payment reminders')">Open reminders →</button></section>`;return page.replace('</header>',`</header>${callToAction}`)};
