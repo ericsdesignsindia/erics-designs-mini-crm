@@ -22,8 +22,8 @@ html body.ea360-interface.fy-on:not(#fy-x) {
   --fy-muted: #f5f6f5;
   --fy-card: #fdfdfc;
   --fy-text: #131a15;
-  --fy-sub: #646d67;
-  --fy-faint: #6c756f;
+  --fy-sub: #59625c;
+  --fy-faint: #5f6862;
   --fy-border: #e3e7e4;
   --fy-hatch: #8d9a92;
   --fy-accent-text: var(--fy-800);
@@ -528,4 +528,65 @@ html body.ea360-interface.fy-on:not(#fy-x) .fy-bar-empty { background: var(--fy-
 html body.ea360-interface.fy-on:not(#fy-x) .fy-amt.out.late { color: #ffb4a8 !important; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 720px) {
   html body.ea360-interface.fy-on:not(#fy-x) #mobileNav[data-fy] { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+}
+
+/* 16. UI scan fixes ---------------------------------------------------------- */
+/* Old skins: navy border and shadow on the page shell, cream page on phones. */
+html body.ea360-interface.fy-on:not(#fy-x) .shell { border: 0 !important; box-shadow: none !important; min-height: 100vh; }
+html body.ea360-interface.fy-on:not(#fy-x), html:has(body.fy-on) body { background: var(--fy-bg) !important; }
+/* Content no longer shows around the floating top bar while scrolling. */
+@media (min-width: 721px) {
+  html body.ea360-interface.fy-on:not(#fy-x) .commandbar { z-index: 40 !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) .commandbar::before { content: ""; position: absolute; z-index: -1; inset: -16px -26px -10px; background: var(--fy-bg); pointer-events: none; }
+}
+html body.ea360-interface.fy-on:not(#fy-x) .command-actions .fy-icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html body.ea360-interface.fy-on:not(#fy-x) .command-actions button.command-icon { place-items: center; position: relative; }
+@media (min-width: 721px) { html body.ea360-interface.fy-on:not(#fy-x) .command-actions button.command-icon { display: inline-grid !important; } }
+html body.ea360-interface.fy-on:not(#fy-x) .command-actions button.command-icon b { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; font-size: 10.5px !important; line-height: 18px; text-align: center; }
+/* Sidebar status keeps one height so the menu does not jump between pages. */
+html body.ea360-interface.fy-on:not(#fy-x) .shell > aside footer { min-height: 52px; }
+html body.ea360-interface.fy-on:not(#fy-x) .shell > aside footer small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 10.5px !important; color: var(--fy-faint) !important; }
+
+/* Dashboard: dark cards keep light text. */
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-hero :is(h2, .fy-stat-value) { color: #f1f8f3 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-swirl :is(h2, h3) { color: #eef6f1 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-swirl :is(small, p) { color: #c9e2d2 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-swirl .fy-li-text b { color: #eef6f1 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-avatar { color: rgb(19 26 21 / .8) !important; }
+@media (min-width: 1280px) {
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-side > .fy-billscard { flex: 0 0 auto; }
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-side { align-self: start; }
+}
+
+/* Card-shaped buttons are cards, not pills. */
+html body.ea360-interface.fy-on:not(#fy-x) #app button:is(.stat, .accounting-performance-stat, .accounting-summary-action, .accounting-due-stat, .client-card, .document-card, .lead-card) {
+  border-radius: 20px !important; text-align: left; box-shadow: var(--fy-shadow) !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) #app .connection-actions { align-items: center !important; align-self: end; flex-wrap: wrap; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .accounting-step { color: var(--fy-accent-text) !important; }
+
+/* Reports: money figures read as figures. */
+html body.ea360-interface.fy-on:not(#fy-x) #app .stat .currency-amount { display: block; font-size: 26px !important; font-weight: 700 !important; color: var(--fy-text) !important; letter-spacing: -.02em; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .stat span:not(.currency-amount) { color: var(--fy-sub) !important; }
+
+/* Retainer and subscription status. */
+html body.ea360-interface.fy-on:not(#fy-x) #app .ledger-tag.is-active { color: var(--fy-accent-text) !important; background: var(--fy-soft) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .ledger-tag.is-paused { color: var(--fy-amber) !important; background: var(--fy-amber-bg) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .ledger-tag:is(.is-stopped, .is-ended) { color: var(--fy-sub) !important; background: var(--fy-muted) !important; }
+
+/* Calendar: small gaps between days, today in the accent colour. */
+html body.ea360-interface.fy-on:not(#fy-x) #app .scheduler-grid { gap: 6px !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .scheduler-day.is-today > b, html body.ea360-interface.fy-on:not(#fy-x) #app .scheduler-day.is-today b:first-child { background: var(--fy-700) !important; color: #f2f8f4 !important; }
+
+/* Pipeline: five stages fit without sideways scrolling on a laptop. */
+@media (min-width: 1100px) {
+  html body.ea360-interface.fy-on:not(#fy-x) #app .pipeline.compact-pipeline { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+}
+
+/* Page colour changes at once (a slow fade could stick on old colours). */
+html body.ea360-interface.fy-on:not(#fy-x) { transition: color .25s ease !important; }
+@media (max-width: 720px) {
+  /* Phone header: logo sits on the page instead of its own card. */
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) .commandbar { background: var(--fy-card) !important; }
 }

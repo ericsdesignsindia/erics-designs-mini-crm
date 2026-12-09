@@ -197,7 +197,7 @@
         <td data-label="Next invoice">${p.next && r.status === 'active' ? esc(p.next.date) : '—'}</td>
         <td data-label="Billed">${billed.length}${p.total ? ' of ' + p.total : ''}${last ? ` <small>(last ${esc(last.number)})</small>` : ''}</td>
         <td data-label="Ends">${p.endDate ? esc(p.endDate) : 'Until stopped'}</td>
-        <td data-label="Status"><span class="ledger-tag">${esc(STATUS[r.status] || r.status)}</span></td>
+        <td data-label="Status"><span class="ledger-tag is-${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span></td>
         <td data-label="" class="retainer-actions">${actions}</td>
       </tr>`;
     }).join('');
