@@ -1,0 +1,531 @@
+/*
+ * Fernly look (2026-12-09)
+ * ------------------------
+ * Visual layer only, loaded last. Active while <body> has the class "fy-on"
+ * (Settings > Appearance > "Classic look" removes it). Every rule is scoped to
+ * html body.ea360-interface.fy-on:not(#fy-x) so it outranks the older skins, which use
+ * !important heavily. The accent comes from --fy-a, set by fernly-theme.js.
+ */
+
+/* 1. Tokens ---------------------------------------------------------------- */
+html:has(body.fy-on) { background: #e9ebe9 !important; }
+html:has(body.fy-on[data-theme="dark"]) { background: #0a0e0b !important; }
+html body.ea360-interface.fy-on:not(#fy-x) {
+  --fy-a: #1d7347;
+  --fy-950: color-mix(in srgb, var(--fy-a) 46%, #000);
+  --fy-800: color-mix(in srgb, var(--fy-a) 76%, #000);
+  --fy-700: var(--fy-a);
+  --fy-600: color-mix(in oklab, var(--fy-a) 86%, #fff);
+  --fy-400: color-mix(in oklab, var(--fy-a) 60%, #fff);
+  --fy-100: color-mix(in oklab, var(--fy-a) 13%, #fff);
+  --fy-bg: #e9ebe9;
+  --fy-muted: #f5f6f5;
+  --fy-card: #fdfdfc;
+  --fy-text: #131a15;
+  --fy-sub: #646d67;
+  --fy-faint: #6c756f;
+  --fy-border: #e3e7e4;
+  --fy-hatch: #8d9a92;
+  --fy-accent-text: var(--fy-800);
+  --fy-mark: var(--fy-700);
+  --fy-strong: var(--fy-950);
+  --fy-line: var(--fy-950);
+  --fy-soft: var(--fy-100);
+  --fy-amber: #b06d0a; --fy-amber-bg: #fdf3e2;
+  --fy-rose: #c23b3b; --fy-rose-bg: #fdeceb;
+  --fy-blue: #2f55c9; --fy-blue-bg: #e8eefd;
+  --fy-shadow: 0 1px 2px rgb(19 26 21 / .04), 0 8px 24px -12px rgb(19 26 21 / .10);
+  --fy-pop: 0 0 0 1px var(--fy-border), 0 24px 60px -20px rgb(19 26 21 / .35);
+  --fy-deep: color-mix(in srgb, var(--fy-950) 55%, #000);
+  --fy-swirl: color-mix(in srgb, var(--fy-400) 22%, transparent);
+  --fy-ease: cubic-bezier(.22, 1, .36, 1);
+
+  /* Older skins read these; point them at Fernly values. */
+  --cirrel-bg: var(--fy-bg); --cirrel-surface: var(--fy-card); --cirrel-surface-raised: var(--fy-card);
+  --cirrel-surface-deep: var(--fy-muted); --cirrel-line: var(--fy-border); --cirrel-line-strong: var(--fy-400);
+  --cirrel-blue: var(--fy-700); --cirrel-text: var(--fy-text); --cirrel-muted: var(--fy-sub);
+  --cirrel-shadow: var(--fy-shadow); --cirrel-glass-edge: var(--fy-border); --cirrel-glass-bg: var(--fy-card);
+  --cirrel-control-bg: var(--fy-card); --cirrel-sidebar-bg: var(--fy-muted); --cirrel-glass-hi: transparent;
+  --revamp-bg: var(--fy-bg); --revamp-surface: var(--fy-muted); --revamp-card: var(--fy-card);
+  --revamp-card-soft: var(--fy-muted); --revamp-line: var(--fy-border); --revamp-blue: var(--fy-700);
+  --bg: var(--fy-bg); --paper: var(--fy-card); --line: var(--fy-border); --ink: var(--fy-text); --muted: var(--fy-sub);
+  --app-header: var(--fy-card); --app-header-line: var(--fy-border);
+
+  color: var(--fy-text) !important;
+  background: var(--fy-bg) !important;
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+}
+
+html body.ea360-interface.fy-on:not(#fy-x)[data-theme="dark"] {
+  --fy-bg: #0a0e0b; --fy-muted: #111712; --fy-card: #172019; --fy-text: #e7eee9; --fy-sub: #9ba69f;
+  --fy-faint: #8d9891; --fy-border: #243029; --fy-hatch: #5f6d65;
+  --fy-accent-text: var(--fy-400); --fy-mark: var(--fy-400);
+  --fy-strong: color-mix(in oklab, var(--fy-400) 38%, #eef4f0);
+  --fy-line: color-mix(in oklab, var(--fy-400) 60%, transparent);
+  --fy-soft: color-mix(in oklab, var(--fy-a) 24%, #172019);
+  --fy-amber: #f0b45a; --fy-amber-bg: rgb(240 180 90 / .12);
+  --fy-rose: #f39191; --fy-rose-bg: rgb(243 145 145 / .12);
+  --fy-blue: #9db3ff; --fy-blue-bg: rgb(157 179 255 / .13);
+  --fy-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 14px 30px -16px rgb(0 0 0 / .7);
+  --fy-pop: 0 0 0 1px var(--fy-border), 0 24px 60px -20px rgb(0 0 0 / .8);
+  color-scheme: dark;
+}
+
+html body.ea360-interface.fy-on:not(#fy-x)::before,
+html body.ea360-interface.fy-on:not(#fy-x)::after,
+html body.ea360-interface.fy-on:not(#fy-x) .home-dashboard::before { display: none !important; animation: none !important; background: none !important; }
+
+/* 2. Sidebar --------------------------------------------------------------- */
+@media (min-width: 721px) {
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside {
+    background: var(--fy-muted) !important;
+    border: 0 !important;
+    border-radius: 26px !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    color: var(--fy-text) !important;
+    padding: 20px 12px 16px !important;
+  }
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside .sidehead { border-bottom: 0 !important; padding: 0 8px 8px !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside .brand.brand-logo img { filter: none !important; }
+  html body.ea360-interface.fy-on:not(#fy-x)[data-theme="dark"] .shell > aside .brand.brand-logo img { filter: brightness(0) invert(1) !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside .sidebar-toggle {
+    color: var(--fy-text) !important; background: var(--fy-card) !important; border: 0 !important;
+    border-radius: 999px !important; box-shadow: var(--fy-shadow) !important;
+  }
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside > #nav { position: relative !important; gap: 0 !important; scrollbar-color: color-mix(in srgb, var(--fy-hatch) 55%, transparent) transparent !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside > #nav .ea-nav-heading {
+    color: var(--fy-faint) !important; font-size: 11px !important; font-weight: 600 !important;
+    letter-spacing: .06em !important; padding: 18px 16px 8px !important;
+  }
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside > #nav > button {
+    color: var(--fy-sub) !important; background: transparent !important; border: 0 !important;
+    border-radius: 0 !important; box-shadow: none !important; font-size: 14.5px !important;
+    font-weight: 500 !important; height: 42px !important; min-height: 42px !important; padding: 0 16px !important;
+    transform: none !important; transition: color .2s ease !important;
+  }
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside > #nav > button .nav-icon,
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside > #nav > button svg { color: inherit !important; stroke-width: 1.7; }
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside > #nav > button:hover { color: var(--fy-text) !important; background: transparent !important; transform: none !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside > #nav > button.active {
+    color: var(--fy-text) !important; font-weight: 650 !important; background: transparent !important; box-shadow: none !important;
+  }
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside > #nav > button.active .nav-icon,
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside > #nav > button.active svg { color: var(--fy-mark) !important; }
+  /* The sliding accent bar; fernly-theme.js moves it to the active item. */
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-rail {
+    position: absolute; left: 0; top: 0; z-index: 2; width: 5px; height: 36px;
+    border-radius: 0 6px 6px 0; background: var(--fy-700); pointer-events: none;
+    transition: transform .5s cubic-bezier(.65, 0, .35, 1), opacity .2s ease;
+  }
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside > #nav > button :is(.nav-badge, .badge, b) {
+    color: #f0f7f2 !important; background: var(--fy-950) !important; border: 0 !important; border-radius: 6px !important;
+  }
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside footer,
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside :is(.sync-status, .cloud-status, .workspace-status) { color: var(--fy-faint) !important; background: transparent !important; border-color: var(--fy-border) !important; }
+}
+
+/* 3. Top bar --------------------------------------------------------------- */
+html body.ea360-interface.fy-on:not(#fy-x) .shell > main > #commandBar,
+html body.ea360-interface.fy-on:not(#fy-x) .commandbar {
+  background: var(--fy-muted) !important; border: 0 !important; border-radius: 26px !important;
+  box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) .command-search {
+  background: var(--fy-card) !important; border: 0 !important; border-radius: 999px !important; box-shadow: none !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) .command-search input { background: transparent !important; border: 0 !important; color: var(--fy-text) !important; box-shadow: none !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .command-search input::placeholder { color: var(--fy-faint) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .command-actions button {
+  color: var(--fy-text) !important; background: var(--fy-card) !important; border: 0 !important;
+  border-radius: 999px !important; box-shadow: none !important; transition: transform .25s var(--fy-ease), background .2s ease !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) .command-actions button:hover { transform: translateY(-2px) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .command-actions button b { background: var(--fy-rose) !important; color: #fff !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .mobile-page-title { color: var(--fy-text) !important; }
+
+/* 4. Buttons --------------------------------------------------------------- */
+html body.ea360-interface.fy-on:not(#fy-x) #app button,
+html body.ea360-interface.fy-on:not(#fy-x) dialog button {
+  color: var(--fy-text) !important; background: var(--fy-card) !important;
+  border: 0 !important; box-shadow: inset 0 0 0 1.5px var(--fy-line) !important;
+  border-radius: 999px !important; transition: background .2s ease, color .2s ease, box-shadow .2s ease !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) #app button:hover,
+html body.ea360-interface.fy-on:not(#fy-x) dialog button:hover { background: var(--fy-soft) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog, .commandbar) :is(button.primary, .primary, .command-new, .home-primary, .mobile-fab),
+html body.ea360-interface.fy-on:not(#fy-x) .command-actions .command-new,
+html body.ea360-interface.fy-on:not(#fy-x) .mobile-fab {
+  color: #f2f8f4 !important; background: linear-gradient(180deg, var(--fy-700), var(--fy-950)) !important;
+  border: 0 !important; box-shadow: none !important; border-radius: 999px !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog, .commandbar) :is(button.primary, .primary, .command-new, .home-primary):hover,
+html body.ea360-interface.fy-on:not(#fy-x) .mobile-fab:hover { background: linear-gradient(180deg, var(--fy-600), var(--fy-800)) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog) button:is(.danger, .delete) { color: var(--fy-rose) !important; box-shadow: inset 0 0 0 1.5px currentColor !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog) button.linklike { box-shadow: none !important; background: transparent !important; color: var(--fy-accent-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog) button:is(.active, [aria-pressed="true"]):not(.primary) {
+  color: #f2f8f4 !important; background: linear-gradient(180deg, var(--fy-700), var(--fy-950)) !important; box-shadow: none !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog, .commandbar) button:focus-visible,
+html body.ea360-interface.fy-on:not(#fy-x) .shell > aside button:focus-visible {
+  outline: none !important; box-shadow: 0 0 0 3px var(--fy-card), 0 0 0 5px var(--fy-600) !important;
+}
+
+/* 5. Cards and surfaces ---------------------------------------------------- */
+html body.ea360-interface.fy-on:not(#fy-x) .shell > main { background: transparent !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app { color: var(--fy-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(
+  .panel, .stat, .document-card, .client-card, .department-card, .work-queue-panel, .recent-work-panel,
+  .work-metric, .command-card, .command-kpi, .attention-panel, .client360-panel, .home-card,
+  .home-summary-strip > button, .home-work-hero, .home-account-totals > button, .lead-card,
+  .client360-grid article, .pipeline-step, .settings-card, .accounting-performance-stat, .reminder-card,
+  .workflow-overview .workday-hero
+) {
+  color: var(--fy-text) !important; background: var(--fy-card) !important;
+  border: 0 !important; border-radius: 20px !important; box-shadow: var(--fy-shadow) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) :is(.document-card, .client-card, .lead-card, .stat, .home-card) {
+  transition: transform .45s var(--fy-ease), box-shadow .3s ease !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) :is(.document-card, .client-card, .stat):hover { transform: translateY(-4px) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(.attention-card, .home-focus-item, .home-allocation-row, .home-flow-stage, .home-status-bar-row, .finance-bill-row, .connection-item, .accounting-balance-item) {
+  color: var(--fy-text) !important; background: var(--fy-muted) !important; border: 0 !important; border-radius: 14px !important; box-shadow: none !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, .commandbar, dialog:not(#preview)) :is(h1, h2, h3, h4, .dialog-title) { color: var(--fy-text) !important; letter-spacing: -.02em; }
+html body.ea360-interface.fy-on:not(#fy-x) #app h1 { font-weight: 650 !important; letter-spacing: -.035em !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) :is(.sub, .muted, .hint, small, .home-dashboard-head p) { color: var(--fy-sub) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(.eyebrow, .home-eyebrow, .home-breadcrumb, .workspace-breadcrumb) { color: var(--fy-accent-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app hr { border-color: var(--fy-border) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) a { color: var(--fy-accent-text); }
+
+/* 6. Tables, forms, badges, dialogs, toast --------------------------------- */
+html body.ea360-interface.fy-on:not(#fy-x) :is(.tablewrap, .revamp-table-wrap, .home-project-table-wrap, .toolbar, .filter-buttons) {
+  background: var(--fy-card) !important; border: 0 !important; border-radius: 16px !important; box-shadow: var(--fy-shadow) !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) table th {
+  color: var(--fy-faint) !important; background: var(--fy-muted) !important; border-color: var(--fy-border) !important;
+  font-size: 11.5px !important; font-weight: 650 !important; letter-spacing: .05em; text-transform: uppercase;
+}
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) table td { color: var(--fy-text) !important; border-color: var(--fy-border) !important; background: transparent !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app table tr:hover td { background: color-mix(in srgb, var(--fy-soft) 55%, transparent) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog, .commandbar) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) {
+  color: var(--fy-text) !important; background: var(--fy-muted) !important;
+  border: 1.5px solid var(--fy-border) !important; border-radius: 12px !important; box-shadow: none !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog) :is(input, select, textarea):focus-visible {
+  outline: none !important; border-color: var(--fy-600) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fy-600) 20%, transparent) !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) :is(input[type=checkbox], input[type=radio], input[type=range]) { accent-color: var(--fy-700); }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) label { color: var(--fy-sub) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) :is(.badge, .home-status) {
+  color: var(--fy-sub) !important; background: var(--fy-muted) !important; border: 0 !important;
+  box-shadow: inset 0 0 0 1px currentColor !important; border-radius: 7px !important; font-weight: 600 !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) .badge:is(.Paid, .Accepted, .Won, .green, .Completed) { color: var(--fy-accent-text) !important; background: var(--fy-soft) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) .badge:is(.Sent, .cyan, .blue) { color: var(--fy-blue) !important; background: var(--fy-blue-bg) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) .badge:is(.Overdue, .Declined, .Lost, .rose, .Cancelled, .hot) { color: var(--fy-rose) !important; background: var(--fy-rose-bg) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) .badge:is(.Draft, .Pending, .amber, .violet) { color: var(--fy-amber) !important; background: var(--fy-amber-bg) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) dialog:not(#preview) {
+  color: var(--fy-text) !important; background: var(--fy-card) !important; border: 0 !important;
+  border-radius: 22px !important; box-shadow: 0 30px 80px -20px rgb(19 26 21 / .45) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) dialog::backdrop { background: rgb(13 24 17 / .4); backdrop-filter: blur(3px); }
+html body.ea360-interface.fy-on:not(#fy-x) #toast {
+  color: #f1f8f3 !important; background: var(--fy-950) !important; border: 0 !important; border-radius: 999px !important;
+  box-shadow: 0 16px 40px -14px rgb(13 58 35 / .6) !important;
+}
+
+/* 7. Pipeline as Fernly Kanban --------------------------------------------- */
+html body.ea360-interface.fy-on:not(#fy-x) .pipeline .lane {
+  background: color-mix(in srgb, var(--fy-card) 55%, transparent) !important;
+  border: 0 !important; box-shadow: inset 0 0 0 1px var(--fy-border) !important; border-radius: 20px !important;
+  backdrop-filter: none !important; transition: background .2s ease, box-shadow .2s ease !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) .pipeline .lane:is(.drag-over, .dragover, .is-over) { background: var(--fy-soft) !important; box-shadow: inset 0 0 0 2px var(--fy-400) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .pipeline .lane .counts {
+  color: var(--fy-text) !important; background: var(--fy-card) !important; box-shadow: inset 0 0 0 1px var(--fy-border) !important;
+  border-radius: 999px !important; padding: 1px 9px !important; font-weight: 650 !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) .pipeline :is(.lead-card, .pipeline-cards > *) {
+  background: var(--fy-card) !important; border: 0 !important; border-radius: 16px !important;
+  box-shadow: var(--fy-shadow) !important; cursor: grab;
+}
+html body.ea360-interface.fy-on:not(#fy-x) .pipeline :is(.compact-amount) { color: var(--fy-text) !important; font-weight: 650 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .pipeline-card-panel { background: var(--fy-card) !important; border: 0 !important; border-radius: 22px !important; box-shadow: var(--fy-pop) !important; }
+
+/* 8. Calendar -------------------------------------------------------------- */
+html body.ea360-interface.fy-on:not(#fy-x) .scheduler-day {
+  background: var(--fy-muted) !important; border: 0 !important; border-radius: 14px !important; box-shadow: none !important;
+  transition: background .2s ease, box-shadow .2s ease !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) .scheduler-day:hover { background: var(--fy-soft) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .scheduler-day:is(.today, .is-today) { box-shadow: inset 0 0 0 2px var(--fy-600) !important; background: var(--fy-card) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .scheduler-event {
+  color: var(--fy-accent-text) !important; background: color-mix(in srgb, var(--fy-600) 13%, transparent) !important;
+  border: 0 !important; border-radius: 6px !important; font-weight: 600 !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) .scheduler-event:is(.scheduler-quotation-expiry, .is-overdue) { color: var(--fy-rose) !important; background: var(--fy-rose-bg) !important; }
+
+/* 9. Phone: floating pill tab bar ----------------------------------------- */
+@media (max-width: 720px) {
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > aside { background: var(--fy-muted) !important; border: 0 !important; box-shadow: var(--fy-pop) !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #mobileNav {
+    inset: auto 12px calc(10px + env(safe-area-inset-bottom)) !important; width: auto !important;
+    min-height: 64px !important; padding: 6px !important; gap: 4px !important;
+    background: var(--fy-card) !important; border: 0 !important; border-radius: 999px !important;
+    box-shadow: 0 0 0 1px var(--fy-border), 0 18px 40px -14px rgb(19 26 21 / .35) !important;
+  }
+  html body.ea360-interface.fy-on:not(#fy-x) #mobileNav button {
+    color: var(--fy-sub) !important; background: transparent !important; border-radius: 999px !important;
+    font-size: 11px !important; font-weight: 600 !important; transition: color .2s ease, background .3s var(--fy-ease) !important;
+  }
+  html body.ea360-interface.fy-on:not(#fy-x) #mobileNav button.active { color: #f2f8f4 !important; background: linear-gradient(180deg, var(--fy-700), var(--fy-950)) !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) .shell > main { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+}
+
+/* 10. Entrance motion ------------------------------------------------------ */
+@keyframes fy-rise { from { opacity: 0; transform: translateY(28px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes fy-word { from { transform: translateY(110%); } to { transform: none; } }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-in { animation: fy-rise .8s var(--fy-ease) both; animation-delay: calc(var(--i, 0) * 70ms + 80ms); }
+@media (prefers-reduced-motion: reduce) {
+  html body.ea360-interface.fy-on:not(#fy-x) *, html body.ea360-interface.fy-on:not(#fy-x) *::before, html body.ea360-interface.fy-on:not(#fy-x) *::after { animation: none !important; transition-duration: .01ms !important; }
+}
+
+/* 11. Dashboard (fernly-dashboard.js) -------------------------------------- */
+html body.ea360-interface.fy-on:not(#fy-x) .fy-dash { display: flex; flex-direction: column; min-height: 100%; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin: 4px 0 22px; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-head h1 { margin: 0 !important; font-size: clamp(30px, 3.2vw, 38px) !important; line-height: 1.1 !important; font-weight: 650 !important; letter-spacing: -.035em !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-rise > span { display: inline-block; overflow: hidden; padding-bottom: .08em; margin-bottom: -.08em; vertical-align: top; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-rise > span > span { display: inline-block; animation: fy-word .85s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--c) * 24ms + 50ms); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-head .sub { margin: 6px 0 0 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-head-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-head-actions button { height: 48px !important; padding: 0 24px !important; font-size: 15px !important; font-weight: 550 !important; }
+
+html body.ea360-interface.fy-on:not(#fy-x) .fy-grid {
+  display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "s1 s2" "s3 s4" "an an" "re re" "pr pr" "tr tr" "tm tm" "pg pg" "pp pp";
+}
+html body.ea360-interface.fy-on:not(#fy-x) .fy-side { display: contents; }
+@media (min-width: 768px) {
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-grid { gap: 16px; grid-template-areas: "s1 s2" "s3 s4" "an an" "re pr" "tm tm" "pg tr" "pp pp"; }
+}
+@media (min-width: 1280px) {
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-areas: "s1 s1 s1 s2 s2 s2 s3 s3 s3 s4 s4 s4" "an an an an an an re re re sd sd sd" "tm tm tm tm tm pg pg pg pg sd sd sd" "pp pp pp pp pp pp pp pp pp sd sd sd";
+  }
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-side { display: flex; flex-direction: column; gap: 16px; grid-area: sd; min-width: 0; }
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-side > .fy-projects { flex: 1; }
+}
+html body.ea360-interface.fy-on:not(#fy-x) .fy-card {
+  position: relative; min-width: 0; padding: 20px; border-radius: 20px;
+  color: var(--fy-text); background: var(--fy-card); box-shadow: var(--fy-shadow);
+}
+html body.ea360-interface.fy-on:not(#fy-x) .fy-card h2 { margin: 0 !important; font-size: 18px !important; font-weight: 550 !important; letter-spacing: -.02em !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-chip { height: 36px !important; padding: 0 14px !important; font-size: 13.5px !important; font-weight: 550 !important; white-space: nowrap; }
+
+/* stat cards */
+html body.ea360-interface.fy-on:not(#fy-x) .fy-stat { display: flex; flex-direction: column; min-height: 164px; transition: transform .45s var(--fy-ease); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-stat:hover { transform: translateY(-4px); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-stat-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-stat h2 { font-size: 16.5px !important; font-weight: 500 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-arrow {
+  display: grid; place-items: center; flex: none; width: 38px; height: 38px; min-height: 0 !important; padding: 0 !important;
+  background: transparent !important; color: inherit !important; box-shadow: inset 0 0 0 1.5px currentColor !important;
+  transition: transform .3s var(--fy-ease), background .2s, color .2s !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-arrow:hover { transform: rotate(45deg); background: var(--fy-text) !important; color: var(--fy-card) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-arrow svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-stat-value { margin: auto 0 8px; padding-top: 12px; font-size: clamp(30px, 2.6vw, 40px); font-weight: 650; line-height: 1; letter-spacing: -.04em; white-space: nowrap; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-stat-note { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--fy-sub); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-tag { padding: 0 6px; border-radius: 5px; font-size: 10.5px; line-height: 16px; color: var(--fy-rose); box-shadow: inset 0 0 0 1px currentColor; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-hero { color: #f1f8f3 !important; background: linear-gradient(135deg, var(--fy-800), var(--fy-950)) !important; box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--fy-950) 70%, transparent) !important; overflow: hidden; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-hero::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--fy-400) 28%, transparent), transparent 60%); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-hero h2, html body.ea360-interface.fy-on:not(#fy-x) .fy-hero .fy-stat-value { color: #f1f8f3 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-hero .fy-stat-note { color: #b9e6cb !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-hero .fy-arrow { background: #f1f8f3 !important; color: var(--fy-950) !important; box-shadow: none !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-hero .fy-arrow:hover { background: var(--fy-400) !important; }
+
+/* collections bars */
+html body.ea360-interface.fy-on:not(#fy-x) .fy-hatch { background: repeating-linear-gradient(-45deg, var(--fy-hatch) 0 2.4px, transparent 2.4px 8px) !important; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fy-hatch) 35%, transparent); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-bars { display: flex; flex-direction: column; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-legend { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--fy-sub); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-left: 8px; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-dot-solid { background: var(--fy-700); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-bar-list { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; min-height: 190px; margin: 22px 0 0; padding: 0; list-style: none; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-bar-list li { display: grid; grid-template-rows: 1fr auto; gap: 10px; min-width: 0; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-bar {
+  position: relative; align-self: end; width: 100%; min-height: 40px !important; padding: 0 !important; overflow: hidden;
+  border-radius: 999px !important; background: transparent !important; box-shadow: none !important;
+  animation: fy-grow 1s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--d) * 70ms + 500ms); transform-origin: bottom;
+}
+@keyframes fy-grow { from { clip-path: inset(100% 0 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-bar-due { position: absolute; inset: 0; border-radius: inherit; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-bar-got { position: absolute; inset: auto 0 0; border-radius: inherit; background: var(--fy-400); transition: filter .2s; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-bar-list li:nth-child(odd) .fy-bar-got { background: var(--fy-700); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-bar.is-now .fy-bar-got { background: var(--fy-strong); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-bar:hover .fy-bar-got, html body.ea360-interface.fy-on:not(#fy-x) .fy-bar.sel .fy-bar-got { filter: brightness(1.1); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-bar-label { text-align: center; font-size: 13px; color: var(--fy-faint); }
+html body.ea360-interface.fy-on:not(#fy-x) li:has(.fy-bar.sel) .fy-bar-label { color: var(--fy-text); font-weight: 650; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-tip {
+  position: absolute; left: 0; top: 0; z-index: 2; padding: 4px 9px; border-radius: 8px; white-space: nowrap;
+  font-size: 12px; font-weight: 650; color: var(--fy-text); background: var(--fy-card);
+  box-shadow: 0 0 0 1px var(--fy-border), 0 6px 16px -8px rgb(19 26 21 / .35);
+  opacity: 0; pointer-events: none; transition: transform .45s var(--fy-ease), opacity .3s;
+}
+html body.ea360-interface.fy-on:not(#fy-x) .fy-tip.on { opacity: 1; }
+
+/* reminders */
+html body.ea360-interface.fy-on:not(#fy-x) .fy-reminders { display: flex; flex-direction: column; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-rem-title { margin: 20px 0 0; font-size: 22px; font-weight: 650; line-height: 1.15; letter-spacing: -.025em; color: var(--fy-accent-text); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-rem-sub { margin: 8px 0 20px; font-size: 14px; color: var(--fy-sub); }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-wide { width: 100%; height: 48px !important; margin-top: auto; font-size: 15px !important; }
+
+/* lists */
+html body.ea360-interface.fy-on:not(#fy-x) .fy-list { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-list > li { display: flex; align-items: center; gap: 14px; min-width: 0; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-li-text { display: grid; min-width: 0; flex: 1; text-align: left; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-li-text b { font-size: 15px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-li-text small { font-size: 12.5px; color: var(--fy-faint) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-li-text small.fy-late { color: var(--fy-rose) !important; font-weight: 600; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-empty { color: var(--fy-faint); font-size: 13.5px; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-row-btn {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 0 !important; padding: 6px !important; margin: -6px;
+  border-radius: 14px !important; background: transparent !important; box-shadow: none !important; text-align: left;
+}
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-row-btn:hover { background: var(--fy-muted) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-avatar { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; font-size: 13px; font-weight: 650; color: rgb(19 26 21 / .78); background: hsl(var(--h) 60% 85%); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pill { flex: none; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; box-shadow: inset 0 0 0 1px currentColor; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pill-done { color: var(--fy-accent-text); background: var(--fy-soft); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pill-prog { color: var(--fy-amber); background: var(--fy-amber-bg); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pill-late { color: var(--fy-rose); background: var(--fy-rose-bg); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pill-pend { color: var(--fy-sub); background: var(--fy-muted); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-projects .fy-list { max-height: 260px; overflow-y: auto; }
+
+/* project icons */
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pico { position: relative; flex: none; width: 28px; height: 28px; border-radius: 8px; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pico-api { border-radius: 4px; background: repeating-linear-gradient(-60deg, transparent 0 4px, #3b5bdb 4px 7px, transparent 7px 9px); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pico-flow { border-radius: 50%; background: conic-gradient(#1f9e8f 0 33%, #0b5f6b 0 66%, #6bd1c2 0); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pico-dash { background: linear-gradient(#f08c3c, #f08c3c) 50% 0/6px 11px no-repeat, linear-gradient(#4ab6e8, #4ab6e8) 50% 100%/6px 11px no-repeat, linear-gradient(#e64980, #e64980) 0 50%/11px 6px no-repeat, linear-gradient(#40c057, #40c057) 100% 50%/11px 6px no-repeat; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pico-speed { border-radius: 50%; background: conic-gradient(from 200deg, #f59f00 0 50%, #fd7e14 0 75%, transparent 0); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pico-qa { background: radial-gradient(circle at 50% 30%, #e8590c 0 6px, transparent 6.5px), radial-gradient(circle at 28% 70%, #6741d9 0 6px, transparent 6.5px), radial-gradient(circle at 72% 70%, #364fc7 0 6px, transparent 6.5px); }
+
+/* upcoming bills (deep swirl card) */
+html body.ea360-interface.fy-on:not(#fy-x) .fy-swirl { isolation: isolate; overflow: hidden; color: #eef6f1 !important; background: var(--fy-deep) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-swirl::before { content: ""; position: absolute; inset: -40%; z-index: -1; background:
+  repeating-radial-gradient(circle at 78% 70%, transparent 0 14px, var(--fy-swirl) 15px 16px),
+  radial-gradient(70% 60% at 85% 85%, var(--fy-700), transparent 70%),
+  radial-gradient(60% 50% at 10% 0%, var(--fy-950), transparent 70%); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-swirl h2 { color: #eef6f1 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-sub-light { margin: 4px 0 0; font-size: 12.5px; color: #b9d4c3; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-list-light .fy-li-text small, html body.ea360-interface.fy-on:not(#fy-x) .fy-list-light .fy-empty { color: #b9d4c3 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-date { display: grid; place-items: center; align-content: center; flex: none; width: 46px; height: 46px; border-radius: 12px; line-height: 1; background: rgb(238 246 241 / .12); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-date b { font-size: 17px; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-date small { font-size: 10.5px; font-weight: 600; text-transform: uppercase; color: #b9d4c3 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-amt { flex: none; font-size: 13.5px; font-weight: 650; white-space: nowrap; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-amt.in { color: #b9f0cf; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-amt.out { color: #ffd2c2; }
+
+/* gauge */
+html body.ea360-interface.fy-on:not(#fy-x) .fy-gauge { display: flex; flex-direction: column; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-gauge-box { position: relative; display: grid; place-items: end; flex: 1; width: 100%; max-width: 290px; margin: 12px auto 0; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-gauge-box svg { width: 100%; height: auto; overflow: visible; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-arc { stroke-dasharray: var(--len) 100; stroke-dashoffset: var(--off); animation: fy-arc 1.3s cubic-bezier(.65, 0, .35, 1) both; animation-delay: calc(var(--d) * 80ms + 450ms); }
+@keyframes fy-arc { from { stroke-dasharray: 0 100; opacity: 0; } to { stroke-dasharray: var(--len) 100; opacity: 1; } }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-gauge-box p { position: absolute; inset: auto 0 0; display: grid; justify-items: center; margin: 0; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-gauge-box p b { font-size: 44px; font-weight: 650; line-height: 1; letter-spacing: -.05em; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-gauge-box p span { margin-top: 4px; font-size: 13px; color: var(--fy-sub); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-gauge-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin: 20px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--fy-sub); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-gauge-legend li { display: inline-flex; align-items: center; gap: 8px; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-gauge-legend i { display: inline-block; width: 16px; height: 16px; border-radius: 50%; }
+
+/* pipeline summary */
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pipe-list .fy-row-btn { display: grid; grid-template-columns: 120px 1fr 32px 96px; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-stage { font-size: 14px; font-weight: 550; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-stage-bar { height: 8px; border-radius: 999px; background: var(--fy-muted); overflow: hidden; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-stage-bar i { display: block; height: 100%; border-radius: inherit; background: var(--fy-600); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pipe-list b { text-align: right; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pipe-list small { text-align: right; color: var(--fy-faint) !important; white-space: nowrap; }
+@media (max-width: 560px) { html body.ea360-interface.fy-on:not(#fy-x) .fy-pipe-list .fy-row-btn { grid-template-columns: 100px 1fr 28px; } html body.ea360-interface.fy-on:not(#fy-x) .fy-pipe-list small { display: none; } }
+
+/* 12. Settings > Appearance (fernly-theme.js) ------------------------------ */
+html body.ea360-interface:not(#fy-x) .fy-appearance { display: grid; gap: 16px; margin-bottom: 16px; }
+html body.ea360-interface:not(#fy-x) .fy-appearance-row { display: grid; gap: 10px; }
+html body.ea360-interface:not(#fy-x) .fy-radios { display: flex; flex-wrap: wrap; gap: 10px; }
+html body.ea360-interface:not(#fy-x) #app .fy-radio { display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px 0 10px; border-radius: 999px !important; font-weight: 550; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-radio { color: var(--fy-sub) !important; background: var(--fy-muted) !important; box-shadow: inset 0 0 0 1.5px var(--fy-border) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-radio.on { color: var(--fy-text) !important; background: var(--fy-soft) !important; box-shadow: inset 0 0 0 2px var(--fy-600) !important; }
+html body.ea360-interface:not(#fy-x) .fy-swatch { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font-size: 14px; }
+
+/* 13. Clean-ups for rules the older light skin sets ------------------------ */
+html body.ea360-interface.fy-on:not(#fy-x) :is(.shell, .shell.sidebar-collapsed) { background: transparent !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, #app *, .commandbar *, dialog:not(#preview) *) { -webkit-text-fill-color: currentColor !important; }
+/* The old light skin greys every #app p/small; on the dashboard text follows its card. */
+html body.ea360-interface.fy-on:not(#fy-x) :where(.fy-dash) :where(p, span, b, strong, li) { color: inherit !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :where(.fy-dash) :where(small) { color: var(--fy-faint) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-stat-note { color: var(--fy-sub) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-hero .fy-stat-note { color: #b9e6cb !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-tag { color: var(--fy-rose) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-rem-title { color: var(--fy-accent-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-rem-sub, html body.ea360-interface.fy-on:not(#fy-x) .fy-gauge-box p span, html body.ea360-interface.fy-on:not(#fy-x) .fy-gauge-legend li, html body.ea360-interface.fy-on:not(#fy-x) .fy-legend { color: var(--fy-sub) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-sub-light, html body.ea360-interface.fy-on:not(#fy-x) .fy-list-light :is(small, .fy-empty), html body.ea360-interface.fy-on:not(#fy-x) .fy-date small { color: #c9e2d2 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-bar-label { color: var(--fy-faint) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) li:has(.fy-bar.sel) .fy-bar-label { color: var(--fy-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-amt.in { color: #b9f0cf !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-amt.out { color: #ffd2c2 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-li-text small.fy-late { color: var(--fy-rose) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pill-done { color: var(--fy-accent-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pill-prog { color: var(--fy-amber) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pill-late { color: var(--fy-rose) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pill-pend { color: var(--fy-sub) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-pipe-list .fy-row-btn { display: grid; grid-template-columns: 130px minmax(60px, 1fr) 32px 110px; gap: 16px; }
+@media (max-width: 560px) { html body.ea360-interface.fy-on:not(#fy-x) #app .fy-pipe-list .fy-row-btn { grid-template-columns: 100px 1fr 28px; } }
+@media (min-width: 1280px) {
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-side > .fy-projects { flex: 0 0 auto; }
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-side > .fy-billscard { flex: 1; }
+}
+
+/* 14. Page details --------------------------------------------------------- */
+html body.ea360-interface.fy-on:not(#fy-x) #app :is(.workspace-breadcrumb, .home-breadcrumb) button {
+  height: auto !important; min-height: 0 !important; padding: 0 !important; background: transparent !important;
+  box-shadow: none !important; color: var(--fy-faint) !important; font: inherit !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) #app button.scheduler-event {
+  color: var(--fy-accent-text) !important; background: color-mix(in srgb, var(--fy-600) 13%, transparent) !important;
+  box-shadow: none !important; border-radius: 7px !important; text-align: left;
+}
+html body.ea360-interface.fy-on:not(#fy-x) #app button.scheduler-event:hover { background: color-mix(in srgb, var(--fy-600) 22%, transparent) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app button.scheduler-event:is(.scheduler-quotation-expiry, .is-overdue) { color: var(--fy-rose) !important; background: var(--fy-rose-bg) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .scheduler-day :is(.today-dot, .scheduler-date.today, .is-today-number, b.today) { background: var(--fy-700) !important; color: #f2f8f4 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .client-initials { color: var(--fy-accent-text) !important; background: var(--fy-soft) !important; border: 0 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .document-card :is(.client-name, a, .linklike) { color: var(--fy-accent-text) !important; }
+@media (max-width: 720px) {
+  html body.ea360-interface.fy-on:not(#fy-x) #mobileNav button :is(span, svg) { color: inherit !important; stroke: currentColor !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #mobileNav button { font-size: 10.5px !important; letter-spacing: -.01em; }
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-stat { min-height: 140px; padding: 16px; }
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-stat h2 { font-size: 14.5px !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app .fy-arrow { width: 30px; height: 30px; }
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-stat-value { font-size: 26px; }
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-stat-note { font-size: 11.5px; }
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-head-actions { width: 100%; }
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-head-actions button { flex: 1; }
+}
+
+/* 15. Review fixes ---------------------------------------------------------- */
+/* The document preview and printout keep the document's own white design. */
+html body.ea360-interface.fy-on:not(#fy-x) #preview { color-scheme: light; }
+@media print {
+  html:has(body.fy-on), html body.ea360-interface.fy-on:not(#fy-x) { background: #fff !important; }
+}
+html body.ea360-interface.fy-on:not(#fy-x) .fy-bar-empty { background: var(--fy-muted) !important; box-shadow: inset 0 0 0 1.5px var(--fy-border); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-amt.out.late { color: #ffb4a8 !important; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 720px) {
+  html body.ea360-interface.fy-on:not(#fy-x) #mobileNav[data-fy] { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+}
