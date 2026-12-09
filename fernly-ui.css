@@ -467,3 +467,27 @@ html body.ea360-interface:not(#fy-x) .fy-swatch { display: grid; place-items: ce
 /* 13. Clean-ups for rules the older light skin sets ------------------------ */
 html body.ea360-interface.fy-on:not(#fy-x) :is(.shell, .shell.sidebar-collapsed) { background: transparent !important; }
 html body.ea360-interface.fy-on:not(#fy-x) :is(#app, #app *, .commandbar *, dialog *) { -webkit-text-fill-color: currentColor !important; }
+/* The old light skin greys every #app p/small; on the dashboard text follows its card. */
+html body.ea360-interface.fy-on:not(#fy-x) :where(.fy-dash) :where(p, span, b, strong, li) { color: inherit !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :where(.fy-dash) :where(small) { color: var(--fy-faint) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-stat-note { color: var(--fy-sub) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-hero .fy-stat-note { color: #b9e6cb !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-tag { color: var(--fy-rose) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-rem-title { color: var(--fy-accent-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-rem-sub, html body.ea360-interface.fy-on:not(#fy-x) .fy-gauge-box p span, html body.ea360-interface.fy-on:not(#fy-x) .fy-gauge-legend li, html body.ea360-interface.fy-on:not(#fy-x) .fy-legend { color: var(--fy-sub) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-sub-light, html body.ea360-interface.fy-on:not(#fy-x) .fy-list-light :is(small, .fy-empty), html body.ea360-interface.fy-on:not(#fy-x) .fy-date small { color: #c9e2d2 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-bar-label { color: var(--fy-faint) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) li:has(.fy-bar.sel) .fy-bar-label { color: var(--fy-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-amt.in { color: #b9f0cf !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-amt.out { color: #ffd2c2 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-li-text small.fy-late { color: var(--fy-rose) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pill-done { color: var(--fy-accent-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pill-prog { color: var(--fy-amber) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pill-late { color: var(--fy-rose) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-pill-pend { color: var(--fy-sub) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .fy-pipe-list .fy-row-btn { display: grid; grid-template-columns: 130px minmax(60px, 1fr) 32px 110px; gap: 16px; }
+@media (max-width: 560px) { html body.ea360-interface.fy-on:not(#fy-x) #app .fy-pipe-list .fy-row-btn { grid-template-columns: 100px 1fr 28px; } }
+@media (min-width: 1280px) {
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-side > .fy-projects { flex: 0 0 auto; }
+  html body.ea360-interface.fy-on:not(#fy-x) .fy-side > .fy-billscard { flex: 1; }
+}
