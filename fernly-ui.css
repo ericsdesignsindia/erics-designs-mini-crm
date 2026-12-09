@@ -117,7 +117,7 @@ html body.ea360-interface.fy-on:not(#fy-x) .home-dashboard::before { display: no
   html body.ea360-interface.fy-on:not(#fy-x) .shell > aside > #nav > button.active svg { color: var(--fy-mark) !important; }
   /* The sliding accent bar; fernly-theme.js moves it to the active item. */
   html body.ea360-interface.fy-on:not(#fy-x) .fy-rail {
-    position: absolute; left: -12px; top: 0; z-index: 2; width: 5px; height: 36px;
+    position: absolute; left: 0; top: 0; z-index: 2; width: 5px; height: 36px;
     border-radius: 0 6px 6px 0; background: var(--fy-700); pointer-events: none;
     transition: transform .5s cubic-bezier(.65, 0, .35, 1), opacity .2s ease;
   }
@@ -491,3 +491,18 @@ html body.ea360-interface.fy-on:not(#fy-x) #app .fy-pipe-list .fy-row-btn { disp
   html body.ea360-interface.fy-on:not(#fy-x) .fy-side > .fy-projects { flex: 0 0 auto; }
   html body.ea360-interface.fy-on:not(#fy-x) .fy-side > .fy-billscard { flex: 1; }
 }
+
+/* 14. Page details --------------------------------------------------------- */
+html body.ea360-interface.fy-on:not(#fy-x) #app :is(.workspace-breadcrumb, .home-breadcrumb) button {
+  height: auto !important; min-height: 0 !important; padding: 0 !important; background: transparent !important;
+  box-shadow: none !important; color: var(--fy-faint) !important; font: inherit !important;
+}
+html body.ea360-interface.fy-on:not(#fy-x) #app button.scheduler-event {
+  color: var(--fy-accent-text) !important; background: color-mix(in srgb, var(--fy-600) 13%, transparent) !important;
+  box-shadow: none !important; border-radius: 7px !important; text-align: left;
+}
+html body.ea360-interface.fy-on:not(#fy-x) #app button.scheduler-event:hover { background: color-mix(in srgb, var(--fy-600) 22%, transparent) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app button.scheduler-event:is(.scheduler-quotation-expiry, .is-overdue) { color: var(--fy-rose) !important; background: var(--fy-rose-bg) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .scheduler-day :is(.today-dot, .scheduler-date.today, .is-today-number, b.today) { background: var(--fy-700) !important; color: #f2f8f4 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .client-initials { color: var(--fy-accent-text) !important; background: var(--fy-soft) !important; border: 0 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app .document-card :is(.client-name, a, .linklike) { color: var(--fy-accent-text) !important; }
