@@ -463,3 +463,7 @@ html body.ea360-interface:not(#fy-x) #app .fy-radio { display: inline-flex; alig
 html body.ea360-interface.fy-on:not(#fy-x) #app .fy-radio { color: var(--fy-sub) !important; background: var(--fy-muted) !important; box-shadow: inset 0 0 0 1.5px var(--fy-border) !important; }
 html body.ea360-interface.fy-on:not(#fy-x) #app .fy-radio.on { color: var(--fy-text) !important; background: var(--fy-soft) !important; box-shadow: inset 0 0 0 2px var(--fy-600) !important; }
 html body.ea360-interface:not(#fy-x) .fy-swatch { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font-size: 14px; }
+
+/* 13. Clean-ups for rules the older light skin sets ------------------------ */
+html body.ea360-interface.fy-on:not(#fy-x) :is(.shell, .shell.sidebar-collapsed) { background: transparent !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, #app *, .commandbar *, dialog *) { -webkit-text-fill-color: currentColor !important; }
