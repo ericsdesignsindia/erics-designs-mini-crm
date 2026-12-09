@@ -213,7 +213,7 @@
     const entering = !app || app.dataset.fyView !== 'Overview';
     window.__fyAnimateOverview = entering;
     const letters = entering ? [...title].map((c, i) => c === ' ' ? ' ' : `<span style="--c:${i}">${esc(c)}</span>`).join('') : esc(title);
-    return `<div class="fy-dash">
+    return `<div class="fy-dash${entering ? '' : ' fy-still'}">
       <div class="fy-head"><div><h1 class="${entering ? 'fy-rise' : ''}" aria-label="${esc(title)}"><span aria-hidden="true">${letters}</span></h1><p class="sub">Your money, projects and follow-ups, in one calm place.</p></div>
         <div class="fy-head-actions"><button type="button" class="primary" onclick="newDoc('Invoice')">＋ New invoice</button><button type="button" onclick="newDoc('Quotation')">＋ Quotation</button></div></div>
       <div class="fy-grid">

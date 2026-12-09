@@ -590,3 +590,6 @@ html body.ea360-interface.fy-on:not(#fy-x) { transition: color .25s ease !import
   html body.ea360-interface.fy-on:not(#fy-x) .shell > aside { background: transparent !important; box-shadow: none !important; border: 0 !important; }
   html body.ea360-interface.fy-on:not(#fy-x) .commandbar { background: var(--fy-card) !important; }
 }
+
+/* Background refreshes redraw the Overview without replaying the chart and gauge. */
+html body.ea360-interface.fy-on:not(#fy-x) .fy-still :is(.fy-bar *, .fy-bar, .fy-arc, .fy-in) { animation: none !important; }
