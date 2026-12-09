@@ -14,6 +14,8 @@ for (const page of ['classic.html', 'index.html']) {
     assert.ok(css > lastSkin && lastSkin > 0, 'fernly-ui.css comes after the older skins');
     const theme = html.indexOf('fernly-theme.js'), dash = html.indexOf('fernly-dashboard.js'), home = html.indexOf('workspace-home.js');
     assert.ok(home > 0 && theme > home && dash > theme, 'theme then dashboard, after the classic Overview');
+    const pages = html.indexOf('fernly-pages.js');
+    assert.ok(pages > dash, 'page kit after the dashboard');
   });
 }
 
@@ -28,5 +30,5 @@ test('every Fernly style rule is switched off by the Classic look', () => {
 
 test('the build copies the Fernly files', () => {
   const sync = read('scripts/sync-dist.cjs');
-  ['fernly-ui.css', 'fernly-theme.js', 'fernly-dashboard.js'].forEach(f => assert.ok(sync.includes(`'${f}'`), f));
+  ['fernly-ui.css', 'fernly-theme.js', 'fernly-dashboard.js', 'fernly-pages.js'].forEach(f => assert.ok(sync.includes(`'${f}'`), f));
 });

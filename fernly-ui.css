@@ -593,3 +593,82 @@ html body.ea360-interface.fy-on:not(#fy-x) { transition: color .25s ease !import
 
 /* Background refreshes redraw the Overview without replaying the chart and gauge. */
 html body.ea360-interface.fy-on:not(#fy-x) .fy-still :is(.fy-bar *, .fy-bar, .fy-arc, .fy-in) { animation: none !important; }
+
+/* 17. Fernly pages: every workspace page built like the Overview ------------- */
+/* Header: one big title, no breadcrumb. */
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > header { display: flex !important; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin: 4px 0 22px !important; padding: 0 !important; background: transparent !important; box-shadow: none !important; border: 0 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > header :is(.workspace-breadcrumb, .home-breadcrumb, .eyebrow) { display: none !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > header h1 { margin: 0 !important; font-size: clamp(30px, 3.2vw, 38px) !important; line-height: 1.1 !important; font-weight: 650 !important; letter-spacing: -.035em !important; color: var(--fy-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > header p.sub { margin: 6px 0 0 !important; font-size: 15px !important; color: var(--fy-sub) !important; max-width: 640px; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > header .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > header .actions button { height: 44px !important; padding: 0 20px !important; font-size: 14.5px !important; font-weight: 550 !important; }
+
+/* Stat tiles: the Overview stat cards; the first one is the green hero. */
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats { gap: 16px !important; margin-bottom: 18px !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat {
+  position: relative; display: flex !important; flex-direction: column; justify-content: flex-start; min-height: 150px;
+  padding: 20px !important; border-radius: 20px !important; border: 0 !important; background: var(--fy-card) !important; box-shadow: var(--fy-shadow) !important; text-align: left;
+}
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat > span:first-child { font-size: 16.5px !important; font-weight: 500 !important; color: var(--fy-text) !important; letter-spacing: -.01em; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat > strong, html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat > strong .currency-amount {
+  display: block; margin-top: auto !important; padding-top: 12px; font-size: clamp(28px, 2.4vw, 36px) !important; font-weight: 650 !important; line-height: 1 !important;
+  letter-spacing: -.04em !important; color: var(--fy-text) !important; white-space: nowrap;
+}
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat > strong .currency-amount { padding-top: 0; margin: 0 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat > :is(small, p, em) { margin-top: 8px; font-size: 12.5px !important; color: var(--fy-sub) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat.fy-stat-hero { color: #f1f8f3 !important; background: linear-gradient(135deg, var(--fy-800), var(--fy-950)) !important; box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--fy-950) 70%, transparent) !important; overflow: hidden; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat.fy-stat-hero :is(span, strong, small, p, em, .currency-amount) { color: #f1f8f3 !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat.fy-stat-hero > :is(small, p, em) { color: #b9e6cb !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stat .fy-arrow-deco { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--fy-text); box-shadow: inset 0 0 0 1.5px var(--fy-line); transition: transform .4s var(--fy-ease); }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stat:hover .fy-arrow-deco { transform: rotate(45deg); }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stat.fy-stat-hero .fy-arrow-deco { color: var(--fy-950); background: #f1f8f3; box-shadow: none; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stat .fy-arrow-deco svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Cards: Overview card shape and titles; small labels stay, quieter. */
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page :is(.panel, .settings-card, .client-card, .document-card, .work-queue-panel, .recent-work-panel, .reminder-card) { border-radius: 20px !important; border: 0 !important; box-shadow: var(--fy-shadow) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .panel { padding: 20px 22px !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .panel :is(.dialog-title, .panel-head, .section-head) h2, html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .panel > h2, html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .panel > h3 { font-size: 18px !important; font-weight: 550 !important; letter-spacing: -.02em !important; color: var(--fy-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .panel .dialog-title .eyebrow { font-size: 11px !important; letter-spacing: .08em !important; color: var(--fy-faint) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .panel .dialog-title { margin-bottom: 14px !important; }
+
+/* Bars (Reports) use the Overview pipeline bars. */
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .bar-track { height: 10px !important; border-radius: 999px !important; background: var(--fy-muted) !important; box-shadow: inset 0 0 0 1px var(--fy-border); overflow: hidden; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .bar-track > i { border-radius: 999px !important; background: linear-gradient(90deg, var(--fy-600), var(--fy-800)) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .bar-row:nth-child(2) .bar-track > i { background: repeating-linear-gradient(-45deg, var(--fy-hatch) 0 3px, transparent 3px 7px), var(--fy-muted) !important; }
+
+/* Status pills match the Overview (small square-ish tags with a thin ring). */
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page :is(.badge, .lead-score, .ledger-tag) { border-radius: 6px !important; padding: 2px 8px !important; font-size: 11px !important; font-weight: 600 !important; box-shadow: inset 0 0 0 1px currentColor !important; border: 0 !important; }
+
+/* Avatars beside names, as on the Overview. */
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .fy-avatar-sm { width: 36px; height: 36px; font-size: 12px; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .client-initials { display: grid !important; place-items: center; width: 42px !important; height: 42px !important; border-radius: 50% !important; font-size: 13px !important; font-weight: 650 !important; color: rgb(19 26 21 / .8) !important; background: hsl(var(--h, 140) 60% 85%) !important; }
+
+/* Follow-up rows: the Overview task list. */
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .taskrow { display: flex !important; align-items: center; gap: 14px; padding: 12px !important; margin: 0 -8px; border: 0 !important; border-radius: 14px; background: transparent !important; box-shadow: none !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .taskrow + .taskrow { margin-top: 2px; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .taskrow:hover { background: var(--fy-muted) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .taskrow > div { flex: 1; min-width: 0; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .taskrow strong { display: block; font-size: 15px !important; font-weight: 550 !important; color: var(--fy-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .taskrow p { margin: 2px 0 0 !important; font-size: 12.5px !important; color: var(--fy-faint) !important; }
+
+/* Tables read as lists on laptops; phones keep their card layout. */
+@media (min-width: 721px) {
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table { border-collapse: separate !important; border-spacing: 0 !important; background: transparent !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table th { padding: 10px 12px !important; font-size: 12.5px !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--fy-faint) !important; background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--fy-border) !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table td { padding: 14px 12px !important; border: 0 !important; border-bottom: 1px solid var(--fy-border) !important; background: transparent !important; vertical-align: middle; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table tbody tr:last-child td { border-bottom: 0 !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table tbody tr:hover td { background: var(--fy-muted) !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table tbody tr:hover td:first-child { border-radius: 12px 0 0 12px; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table tbody tr:hover td:last-child { border-radius: 0 12px 12px 0; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table td:first-child b { font-size: 15px !important; font-weight: 550 !important; color: var(--fy-text) !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page td.fy-av { position: relative; padding-left: 60px !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page td.fy-av > .fy-avatar { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); }
+}
+@media (max-width: 720px) {
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page td.fy-av > .fy-avatar { display: none; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > header h1 { font-size: 30px !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat { min-height: 120px; padding: 16px !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat > strong, html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat > strong .currency-amount { font-size: 24px !important; }
+}
+/* Classic look: nothing added by fernly-pages.js shows. */
+body:not(.fy-on) :is(.fy-arrow-deco, .fy-avatar-sm) { display: none !important; }
