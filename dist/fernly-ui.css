@@ -195,23 +195,23 @@ html body.ea360-interface.fy-on:not(#fy-x) :is(.document-card, .client-card, .st
 html body.ea360-interface.fy-on:not(#fy-x) :is(.attention-card, .home-focus-item, .home-allocation-row, .home-flow-stage, .home-status-bar-row, .finance-bill-row, .connection-item, .accounting-balance-item) {
   color: var(--fy-text) !important; background: var(--fy-muted) !important; border: 0 !important; border-radius: 14px !important; box-shadow: none !important;
 }
-html body.ea360-interface.fy-on:not(#fy-x) :is(h1, h2, h3, h4, .dialog-title) { color: var(--fy-text) !important; letter-spacing: -.02em; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, .commandbar, dialog:not(#preview)) :is(h1, h2, h3, h4, .dialog-title) { color: var(--fy-text) !important; letter-spacing: -.02em; }
 html body.ea360-interface.fy-on:not(#fy-x) #app h1 { font-weight: 650 !important; letter-spacing: -.035em !important; }
-html body.ea360-interface.fy-on:not(#fy-x) :is(.sub, .muted, .hint, small, .home-dashboard-head p) { color: var(--fy-sub) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) :is(.sub, .muted, .hint, small, .home-dashboard-head p) { color: var(--fy-sub) !important; }
 html body.ea360-interface.fy-on:not(#fy-x) :is(.eyebrow, .home-eyebrow, .home-breadcrumb, .workspace-breadcrumb) { color: var(--fy-accent-text) !important; }
-html body.ea360-interface.fy-on:not(#fy-x) hr { border-color: var(--fy-border) !important; }
-html body.ea360-interface.fy-on:not(#fy-x) a { color: var(--fy-accent-text); }
+html body.ea360-interface.fy-on:not(#fy-x) #app hr { border-color: var(--fy-border) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) a { color: var(--fy-accent-text); }
 
 /* 6. Tables, forms, badges, dialogs, toast --------------------------------- */
 html body.ea360-interface.fy-on:not(#fy-x) :is(.tablewrap, .revamp-table-wrap, .home-project-table-wrap, .toolbar, .filter-buttons) {
   background: var(--fy-card) !important; border: 0 !important; border-radius: 16px !important; box-shadow: var(--fy-shadow) !important;
 }
-html body.ea360-interface.fy-on:not(#fy-x) table th {
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) table th {
   color: var(--fy-faint) !important; background: var(--fy-muted) !important; border-color: var(--fy-border) !important;
   font-size: 11.5px !important; font-weight: 650 !important; letter-spacing: .05em; text-transform: uppercase;
 }
-html body.ea360-interface.fy-on:not(#fy-x) table td { color: var(--fy-text) !important; border-color: var(--fy-border) !important; background: transparent !important; }
-html body.ea360-interface.fy-on:not(#fy-x) table tr:hover td { background: color-mix(in srgb, var(--fy-soft) 55%, transparent) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) table td { color: var(--fy-text) !important; border-color: var(--fy-border) !important; background: transparent !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app table tr:hover td { background: color-mix(in srgb, var(--fy-soft) 55%, transparent) !important; }
 html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog, .commandbar) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) {
   color: var(--fy-text) !important; background: var(--fy-muted) !important;
   border: 1.5px solid var(--fy-border) !important; border-radius: 12px !important; box-shadow: none !important;
@@ -221,16 +221,16 @@ html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog) :is(input, select, 
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--fy-600) 20%, transparent) !important;
 }
 html body.ea360-interface.fy-on:not(#fy-x) :is(input[type=checkbox], input[type=radio], input[type=range]) { accent-color: var(--fy-700); }
-html body.ea360-interface.fy-on:not(#fy-x) label { color: var(--fy-sub) !important; }
-html body.ea360-interface.fy-on:not(#fy-x) .badge, html body.ea360-interface.fy-on:not(#fy-x) .home-status {
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) label { color: var(--fy-sub) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) :is(.badge, .home-status) {
   color: var(--fy-sub) !important; background: var(--fy-muted) !important; border: 0 !important;
   box-shadow: inset 0 0 0 1px currentColor !important; border-radius: 7px !important; font-weight: 600 !important;
 }
-html body.ea360-interface.fy-on:not(#fy-x) .badge:is(.Paid, .Accepted, .Won, .green, .Completed) { color: var(--fy-accent-text) !important; background: var(--fy-soft) !important; }
-html body.ea360-interface.fy-on:not(#fy-x) .badge:is(.Sent, .cyan, .blue) { color: var(--fy-blue) !important; background: var(--fy-blue-bg) !important; }
-html body.ea360-interface.fy-on:not(#fy-x) .badge:is(.Overdue, .Declined, .Lost, .rose, .Cancelled, .hot) { color: var(--fy-rose) !important; background: var(--fy-rose-bg) !important; }
-html body.ea360-interface.fy-on:not(#fy-x) .badge:is(.Draft, .Pending, .amber, .violet) { color: var(--fy-amber) !important; background: var(--fy-amber-bg) !important; }
-html body.ea360-interface.fy-on:not(#fy-x) dialog {
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) .badge:is(.Paid, .Accepted, .Won, .green, .Completed) { color: var(--fy-accent-text) !important; background: var(--fy-soft) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) .badge:is(.Sent, .cyan, .blue) { color: var(--fy-blue) !important; background: var(--fy-blue-bg) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) .badge:is(.Overdue, .Declined, .Lost, .rose, .Cancelled, .hot) { color: var(--fy-rose) !important; background: var(--fy-rose-bg) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, dialog:not(#preview)) .badge:is(.Draft, .Pending, .amber, .violet) { color: var(--fy-amber) !important; background: var(--fy-amber-bg) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) dialog:not(#preview) {
   color: var(--fy-text) !important; background: var(--fy-card) !important; border: 0 !important;
   border-radius: 22px !important; box-shadow: 0 30px 80px -20px rgb(19 26 21 / .45) !important;
   backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
@@ -466,7 +466,7 @@ html body.ea360-interface:not(#fy-x) .fy-swatch { display: grid; place-items: ce
 
 /* 13. Clean-ups for rules the older light skin sets ------------------------ */
 html body.ea360-interface.fy-on:not(#fy-x) :is(.shell, .shell.sidebar-collapsed) { background: transparent !important; }
-html body.ea360-interface.fy-on:not(#fy-x) :is(#app, #app *, .commandbar *, dialog *) { -webkit-text-fill-color: currentColor !important; }
+html body.ea360-interface.fy-on:not(#fy-x) :is(#app, #app *, .commandbar *, dialog:not(#preview) *) { -webkit-text-fill-color: currentColor !important; }
 /* The old light skin greys every #app p/small; on the dashboard text follows its card. */
 html body.ea360-interface.fy-on:not(#fy-x) :where(.fy-dash) :where(p, span, b, strong, li) { color: inherit !important; }
 html body.ea360-interface.fy-on:not(#fy-x) :where(.fy-dash) :where(small) { color: var(--fy-faint) !important; }
@@ -516,4 +516,16 @@ html body.ea360-interface.fy-on:not(#fy-x) #app .document-card :is(.client-name,
   html body.ea360-interface.fy-on:not(#fy-x) .fy-stat-note { font-size: 11.5px; }
   html body.ea360-interface.fy-on:not(#fy-x) .fy-head-actions { width: 100%; }
   html body.ea360-interface.fy-on:not(#fy-x) .fy-head-actions button { flex: 1; }
+}
+
+/* 15. Review fixes ---------------------------------------------------------- */
+/* The document preview and printout keep the document's own white design. */
+html body.ea360-interface.fy-on:not(#fy-x) #preview { color-scheme: light; }
+@media print {
+  html:has(body.fy-on), html body.ea360-interface.fy-on:not(#fy-x) { background: #fff !important; }
+}
+html body.ea360-interface.fy-on:not(#fy-x) .fy-bar-empty { background: var(--fy-muted) !important; box-shadow: inset 0 0 0 1.5px var(--fy-border); }
+html body.ea360-interface.fy-on:not(#fy-x) .fy-amt.out.late { color: #ffb4a8 !important; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 720px) {
+  html body.ea360-interface.fy-on:not(#fy-x) #mobileNav[data-fy] { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
 }

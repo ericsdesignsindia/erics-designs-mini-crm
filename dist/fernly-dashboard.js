@@ -70,11 +70,20 @@
       const client = (db.clients || []).find(c => c.id === r.clientId) || {};
       out.push({ date: p.date, title: client.name || 'Retainer', sub: 'Retainer invoice · ' + p.label, amount: R.monthlyTotal(r), currency: r.currency === 'AED' ? 'AED' : 'INR', kind: 'in' });
     });
+    // Bills to pay: every unpaid vendor bill due in the window (subscription bills are created 3 days ahead).
+    const billIds = new Set();
+    (db.vendorBills || []).forEach(b => {
+      const due = String(b.due || b.dueDate || b.date || '');
+      if (/paid|cancel/i.test(String(b.status || '')) || !due || due > until) return;
+      billIds.add(b.id);
+      out.push({ date: due, title: b.vendor || b.name || 'Bill', sub: (due < now ? 'Overdue bill' : 'Bill to pay') + (b.note || b.description ? ' · ' + (b.note || b.description) : ''), amount: Number(b.amount) || 0, currency: b.currency === 'AED' ? 'AED' : 'INR', kind: 'out', late: due < now });
+    });
+    // Subscription payments in the window whose bill is not created yet.
     if (S) (db.recurringExpenses || []).forEach(s => {
       if (S.isActive && !S.isActive(s, now)) return;
       const p = S.nextPeriod(s, now);
-      if (!p || p.date > until) return;
-      out.push({ date: p.date, title: s.name || s.vendor || 'Subscription', sub: 'Bill to pay · ' + (s.vendor || ''), amount: Number(s.amount) || 0, currency: s.currency === 'AED' ? 'AED' : 'INR', kind: 'out' });
+      if (!p || p.date > until || (S.billId && billIds.has(S.billId(s, p.key)))) return;
+      out.push({ date: p.date, title: s.name || s.vendor || 'Subscription', sub: 'Subscription · ' + (s.vendor || ''), amount: Number(s.amount) || 0, currency: s.currency === 'AED' ? 'AED' : 'INR', kind: 'out' });
     });
     return out.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
   }
@@ -86,14 +95,14 @@
     return { total: list.length, ended, running, pending: list.length - ended - running, list };
   }
 
+  // Same cards as the Pipeline board (pipelineEntries in crm.js), so the numbers match.
   function pipelineStages() {
     const stages = ['New lead', 'Contacted', 'Proposal sent', 'Won', 'Lost'];
+    const entries = typeof pipelineEntries === 'function' ? pipelineEntries() : (db.clients || []).map(c => ({ stage: c.stage }));
     return stages.map(stage => {
-      const clients = (db.clients || []).filter(c => c.stage === stage);
-      const ids = new Set(clients.map(c => c.id));
-      const value = (db.documents || []).filter(d => d.type === 'Quotation' && d.status !== 'Cancelled' && cur(d) === 'INR' && ids.has(d.clientId))
-        .reduce((s, d) => s + (Number((totals(d) || {}).total) || 0), 0);
-      return { stage, count: clients.length, value };
+      const list = entries.filter(e => e.stage === stage);
+      const value = list.filter(e => e.value && (e.currency || 'INR') === 'INR').reduce((s, e) => s + (Number(e.value) || 0), 0);
+      return { stage, count: list.length, value };
     });
   }
 
@@ -112,11 +121,12 @@
     const max = Math.max(1, ...vals.map(v => v.got + v.due));
     const bars = vals.map((v, i) => {
       const h = Math.max(8, Math.round((v.got + v.due) / max * 100));
-      const gotShare = v.got + v.due ? v.got / (v.got + v.due) * 100 : 0;
+      const empty = !(v.got + v.due);
+      const gotShare = empty ? 0 : v.got / (v.got + v.due) * 100;
       const isNow = v.key === m.month;
-      const tip = `${v.label}: received ${inr(v.got)}${v.due ? ` · due ${inr(v.due)}` : ''}`;
+      const tip = empty ? `${v.label}: nothing received or due` : `${v.label}: received ${inr(v.got)}${v.due ? ` · due ${inr(v.due)}` : ''}`;
       return `<li><button type="button" class="fy-bar ${isNow ? 'is-now' : ''}" style="height:${h}%;--d:${i}" data-tip="${esc(tip)}" aria-label="${esc(tip)}" onmouseenter="crmFernly.tip(this)" onfocus="crmFernly.tip(this)" onclick="crmFernly.tip(this)">
-        <span class="fy-bar-due fy-hatch"></span><span class="fy-bar-got" style="height:${gotShare}%"></span></button><span class="fy-bar-label">${v.label}</span></li>`;
+        <span class="fy-bar-due ${empty ? 'fy-bar-empty' : 'fy-hatch'}"></span><span class="fy-bar-got" style="height:${gotShare}%"></span></button><span class="fy-bar-label">${v.label}</span></li>`;
     }).join('');
     return `<section class="fy-card fy-bars" style="grid-area:an" aria-labelledby="fyBarsH"><div class="fy-card-head"><h2 id="fyBarsH">Collections</h2><span class="fy-legend"><i class="fy-dot-solid"></i>Received<i class="fy-hatch fy-dot"></i>Due, unpaid</span></div>
       <ol class="fy-bar-list">${bars}</ol><div class="fy-tip" aria-hidden="true"></div></section>`;
@@ -147,7 +157,7 @@
 
   function billsCard() {
     const bills = upcomingBills();
-    const rows = bills.map(b => `<li><span class="fy-date"><b>${+b.date.slice(8, 10)}</b><small>${MONTHS[+b.date.slice(5, 7) - 1]}</small></span><span class="fy-li-text"><b>${esc(b.title)}</b><small>${esc(b.sub)}</small></span><span class="fy-amt ${b.kind}">${b.kind === 'out' ? '−' : '+'}${esc(b.currency === 'AED' ? aed(b.amount) : inr(b.amount))}</span></li>`).join('');
+    const rows = bills.map(b => `<li><span class="fy-date"><b>${+b.date.slice(8, 10)}</b><small>${MONTHS[+b.date.slice(5, 7) - 1]}</small></span><span class="fy-li-text"><b>${esc(b.title)}</b><small>${esc(b.sub)}</small></span><span class="fy-amt ${b.kind}${b.late ? ' late' : ''}">${b.kind === 'out' ? '−' : '+'}${esc(b.currency === 'AED' ? aed(b.amount) : inr(b.amount))}</span></li>`).join('');
     return `<section class="fy-swirl fy-card fy-billscard" style="grid-area:tr" aria-label="Upcoming bills"><h2>Upcoming bills</h2><p class="fy-sub-light">Next 14 days: retainer invoices in, subscription bills out</p>
       <ul class="fy-list fy-list-light">${rows || '<li class="fy-empty">Nothing due in the next 14 days.</li>'}</ul></section>`;
   }

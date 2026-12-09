@@ -100,10 +100,28 @@
     if (group === 'Theme') setTheme(id);
     if (group === 'Accent') store.set(KEY_ACCENT, id);
     apply();
-    const app = document.getElementById('app');
-    if (app) delete app.dataset.fyView;
-    if (typeof render === 'function') render();
+    const panel = document.getElementById('fyAppearance');
+    if (panel && view === 'Settings') {
+      // Settings has unsaved fields: redraw only this panel, never the page.
+      panel.outerHTML = appearanceHtml();
+      phoneTabs();
+      placeRail();
+      const app = document.getElementById('app');
+      if (group === 'Design' && app) delete app.dataset.fyView;
+    } else if (typeof render === 'function') render();
     if (typeof toast === 'function') toast(group === 'Accent' ? `Accent set to ${(ACCENTS.find(a => a.id === id) || {}).label}` : group === 'Design' ? (id === 'classic' ? 'Classic look on' : 'Fernly look on') : `${id === 'dark' ? 'Dark' : 'Light'} theme on`);
+  }
+
+  // Phone tab bar from the plan: Overview, Pipeline, Documents, Calendar, More.
+  const PHONE_TABS = ['Overview', 'Pipeline', 'Documents', 'Calendar'];
+  function phoneTabs() {
+    const bar = document.getElementById('mobileNav');
+    if (!bar) return;
+    if (!isOn()) { if (bar.dataset.fy) { delete bar.dataset.fy; if (typeof render === 'function') render(); } return; }
+    const icon = name => (typeof navIcon === 'function' ? navIcon(name) : '');
+    bar.dataset.fy = '1';
+    bar.innerHTML = PHONE_TABS.map(v => `<button aria-label="${v}" class="${view === v ? 'active' : ''}" onclick="nav('${v}')"><span>${icon(v)}</span>${v}</button>`).join('')
+      + `<button aria-label="More workspaces" class="${PHONE_TABS.includes(view) ? '' : 'active'}" onclick="showMobileSections()"><span>${icon('More')}</span>More</button>`;
   }
 
   function afterRender() {
@@ -118,9 +136,29 @@
           if (head) head.insertAdjacentHTML('afterend', appearanceHtml()); else app.insertAdjacentHTML('afterbegin', appearanceHtml());
         }
       }
+      if (isOn()) phoneTabs();
       placeRail();
       animateIn();
     } catch (error) { console.error('Fernly theme error', error); }
+  }
+
+  // Clients left the phone tab bar, so keep it one tap away in More.
+  if (typeof window.showMobileSections === 'function') {
+    const previousSections = window.showMobileSections;
+    window.showMobileSections = function () {
+      const out = previousSections.apply(this, arguments);
+      try {
+        const list = document.querySelector('#mobileSections .mobile-section-list');
+        if (isOn() && list && ![...list.querySelectorAll('button')].some(btn => /Clients/.test(btn.textContent))) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.innerHTML = (typeof navIcon === 'function' ? `<span>${navIcon('Clients')}</span>` : '') + 'Clients';
+          btn.onclick = () => { const d = document.getElementById('mobileSections'); if (d && d.close) d.close(); nav('Clients'); };
+          list.prepend(btn);
+        }
+      } catch (_) {}
+      return out;
+    };
   }
 
   window.crmAppearance = { pick, apply, isOn, accentHex, ACCENTS };
