@@ -189,7 +189,7 @@
         <td data-label="Amount" class="num">${esc(money(s.amount, s.currency))}<small> ${esc((s.frequency || 'Monthly').toLowerCase())}</small></td>
         <td data-label="Next payment">${p && p.next && st === 'active' ? esc(p.next.date) : '—'}</td>
         <td data-label="Bills">${p ? p.billed : 0}${p && p.total ? ' of ' + p.total : ''}</td>
-        <td data-label="Status"><span class="ledger-tag">${esc(STATUS[st])}</span></td>
+        <td data-label="Status"><span class="ledger-tag is-${esc(st)}">${esc(STATUS[st])}</span></td>
         <td class="retainer-actions">${actions}</td></tr>`;
     }).join('');
     const table = items.length

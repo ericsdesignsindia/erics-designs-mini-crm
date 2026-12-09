@@ -124,6 +124,25 @@
       + `<button aria-label="More workspaces" class="${PHONE_TABS.includes(view) ? '' : 'active'}" onclick="showMobileSections()"><span>${icon('More')}</span>More</button>`;
   }
 
+  // The top bar uses text symbols; swap them for line icons that match the rest of the design.
+  const ICONS = {
+    '◌': '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    '☼': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+    '☾': '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    '✓': '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+    '↻': '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'
+  };
+  function topIcons() {
+    document.querySelectorAll('.command-actions button.command-icon').forEach(btn => {
+      const text = [...btn.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('');
+      const icon = ICONS[text];
+      if (!icon) return;
+      [...btn.childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); });
+      btn.insertAdjacentHTML('afterbegin', `<svg class="fy-icon" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`);
+      if (!btn.getAttribute('aria-label')) btn.setAttribute('aria-label', text === '◌' ? 'Notifications' : text === '✓' ? 'Today' : 'Switch theme');
+    });
+  }
+
   function afterRender() {
     try {
       apply();
@@ -136,7 +155,7 @@
           if (head) head.insertAdjacentHTML('afterend', appearanceHtml()); else app.insertAdjacentHTML('afterbegin', appearanceHtml());
         }
       }
-      if (isOn()) phoneTabs();
+      if (isOn()) { phoneTabs(); topIcons(); }
       placeRail();
       animateIn();
     } catch (error) { console.error('Fernly theme error', error); }

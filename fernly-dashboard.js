@@ -208,9 +208,13 @@
     const changeNote = m.receivedLastMonth ? `${inr(m.receivedLastMonth)} last month` : 'Cash received';
     const aedNote = m.tAed.outstanding > 0.005 ? ` · plus ${aed(m.tAed.outstanding)}` : '';
     const title = `${hello}, ${name.split(' ')[0]}`;
-    const letters = [...title].map((c, i) => c === ' ' ? ' ' : `<span style="--c:${i}">${esc(c)}</span>`).join('');
+    // Animate only when the Overview is opened; background refreshes redraw it quietly.
+    const app = document.getElementById('app');
+    const entering = !app || app.dataset.fyView !== 'Overview';
+    window.__fyAnimateOverview = entering;
+    const letters = entering ? [...title].map((c, i) => c === ' ' ? ' ' : `<span style="--c:${i}">${esc(c)}</span>`).join('') : esc(title);
     return `<div class="fy-dash">
-      <div class="fy-head"><div><h1 class="fy-rise" aria-label="${esc(title)}"><span aria-hidden="true">${letters}</span></h1><p class="sub">Your money, projects and follow-ups, in one calm place.</p></div>
+      <div class="fy-head"><div><h1 class="${entering ? 'fy-rise' : ''}" aria-label="${esc(title)}"><span aria-hidden="true">${letters}</span></h1><p class="sub">Your money, projects and follow-ups, in one calm place.</p></div>
         <div class="fy-head-actions"><button type="button" class="primary" onclick="newDoc('Invoice')">＋ New invoice</button><button type="button" onclick="newDoc('Quotation')">＋ Quotation</button></div></div>
       <div class="fy-grid">
         ${stat('s1', 'Billed this year', inr(m.billedFy), 'Invoices since 1 April', { hero: true, raw: m.billedFy, go: "nav('Documents')" })}
@@ -245,7 +249,8 @@
 
   // Count the stat numbers up once per visit.
   function countUp() {
-    if (view !== 'Overview' || !isOn()) return;
+    if (view !== 'Overview' || !isOn() || !window.__fyAnimateOverview) return;
+    window.__fyAnimateOverview = false;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     document.querySelectorAll('.fy-dash [data-fy-count]').forEach(el => {
       if (el.dataset.fyDone) return;
