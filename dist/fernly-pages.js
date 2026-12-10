@@ -88,4 +88,11 @@
     };
   }
   window.crmFernlyPages = { decorate, initials, hue };
+
+  // Earlier scripts already drew the page while loading, before the Fernly files arrived.
+  // Draw it once more now, so the old layout never shows while the data is still loading.
+  const app = document.getElementById('app');
+  if (app && app.childElementCount && typeof window.render === 'function') {
+    try { window.render(); } catch (error) { console.error('Fernly first draw error', error); }
+  }
 })();
