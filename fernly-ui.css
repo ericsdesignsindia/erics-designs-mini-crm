@@ -685,3 +685,5 @@ html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .settings-hero p { color
 html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .settings-hero .eyebrow { color: var(--fy-faint) !important; }
 /* Stacked panels keep the Overview gap. */
 html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > .panel + .panel { margin-top: 18px !important; }
+/* The hero class lands after each render; never fade its shadow in on a refresh. */
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat { transition: none !important; }
