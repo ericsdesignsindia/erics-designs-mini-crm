@@ -143,6 +143,25 @@
     });
   }
 
+  // Sections added by later modules still carry a text symbol; give them line icons like the rest.
+  const NAV_SVG = {
+    'Jarvis': '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="M19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7Z"/>',
+    'Marketing': '<path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1Z"/><path d="M16 9a3 3 0 0 1 0 6M19 6a7 7 0 0 1 0 12"/>',
+    'Contracts': '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+    'Client portal': '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3M9 11l2 2 4-4"/>',
+    'Outsourced': '<path d="M7 17L17 7M9 7h8v8"/><path d="M4 12v7a1 1 0 0 0 1 1h7"/>',
+    'Ledger': '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4Z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+    'Retainers': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>',
+    'Subscriptions': '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5M12 8v4l3 2"/>'
+  };
+  function navIcons() {
+    document.querySelectorAll('#nav > button[title] > .nav-icon').forEach(span => {
+      const icon = NAV_SVG[span.parentElement.title];
+      if (!icon || span.querySelector('svg')) return;
+      span.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+    });
+  }
+
   function afterRender() {
     try {
       apply();
@@ -155,7 +174,7 @@
           if (head) head.insertAdjacentHTML('afterend', appearanceHtml()); else app.insertAdjacentHTML('afterbegin', appearanceHtml());
         }
       }
-      if (isOn()) { phoneTabs(); topIcons(); }
+      if (isOn()) { phoneTabs(); topIcons(); navIcons(); }
       placeRail();
       animateIn();
     } catch (error) { console.error('Fernly theme error', error); }

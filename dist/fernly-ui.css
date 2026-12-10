@@ -672,3 +672,16 @@ html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .taskrow p { margin: 2px
 }
 /* Classic look: nothing added by fernly-pages.js shows. */
 body:not(.fy-on) :is(.fy-arrow-deco, .fy-avatar-sm) { display: none !important; }
+
+/* 18. Fernly pages: leftovers from the page scan ------------------------------- */
+/* Currency summary boxes (Ledger, Retainers, Subscriptions) become soft Overview tiles. */
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .ledger-total { gap: 4px !important; padding: 14px 16px !important; border: 0 !important; border-radius: 16px !important; background: var(--fy-muted) !important; box-shadow: inset 0 0 0 1px var(--fy-border) !important; color: var(--fy-sub) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .ledger-total > b { font-size: 11px !important; font-weight: 650 !important; letter-spacing: .08em !important; color: var(--fy-faint) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .ledger-total > span { font-size: 14.5px !important; color: var(--fy-text) !important; }
+/* Settings control centre: no cream gradient, same card as everything else. */
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .settings-hero { border: 0 !important; border-radius: 20px !important; background: var(--fy-card) !important; box-shadow: var(--fy-shadow) !important; color: var(--fy-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .settings-hero :is(h2, p, span) { color: var(--fy-text) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .settings-hero p { color: var(--fy-sub) !important; }
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .settings-hero .eyebrow { color: var(--fy-faint) !important; }
+/* Stacked panels keep the Overview gap. */
+html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > .panel + .panel { margin-top: 18px !important; }
