@@ -135,6 +135,7 @@
   const APP_RELOAD = '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/><path d="M15.5 14a3.5 3.5 0 1 1-1-2.5"/><path d="M15 10.5v2h-2"/>';
   function topIcons() {
     document.querySelectorAll('.command-actions button.command-icon').forEach(btn => {
+      if (btn.querySelector('.fy-icon')) return;
       const text = [...btn.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('');
       // The Windows app's "Refresh CRM" reloads the whole window; keep it apart from the data sync arrow.
       const icon = btn.id === 'windows-app-refresh' ? APP_RELOAD : ICONS[text];
