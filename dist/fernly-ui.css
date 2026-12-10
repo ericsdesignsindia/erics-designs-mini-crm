@@ -687,3 +687,16 @@ html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .settings-hero .eyebrow 
 html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > .panel + .panel { margin-top: 18px !important; }
 /* The hero class lands after each render; never fade its shadow in on a refresh. */
 html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat { transition: none !important; }
+/* Phone: table rows show as cards; give them the light Fernly card, not the old dark slate. */
+@media (max-width: 720px) {
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table tbody tr { background: var(--fy-muted) !important; border: 0 !important; border-radius: 16px !important; box-shadow: inset 0 0 0 1px var(--fy-border) !important; color: var(--fy-text) !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table tbody tr td { color: var(--fy-text) !important; border-color: var(--fy-border) !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table tbody tr td :is(small, .sub, .muted) { color: var(--fy-sub) !important; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table tbody tr td::before { color: var(--fy-faint) !important; }
+}
+@media (max-width: 720px) {
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table tbody tr td :is(b, strong) { color: var(--fy-text) !important; }
+  /* Header buttons: two per row with full words, never squeezed into one line. */
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > header .actions { width: 100%; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > header .actions > :is(button, a) { flex: 1 1 calc(50% - 5px); min-width: 0; white-space: nowrap; padding: 0 12px !important; }
+}

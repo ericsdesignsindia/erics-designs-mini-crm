@@ -28,7 +28,9 @@
     if (!entering || h1.children.length) { if (!h1.children.length) h1.textContent = title; return; }
     h1.classList.add('fy-rise');
     h1.setAttribute('aria-label', title);
-    h1.innerHTML = `<span aria-hidden="true">${[...title].map((c, i) => c === ' ' ? ' ' : `<span style="--c:${i}">${esc(c)}</span>`).join('')}</span>`;
+    // One clipped box per word, so a long title wraps between words, never inside one.
+    let i = 0;
+    h1.innerHTML = title.split(/\s+/).map(word => `<span aria-hidden="true">${[...word].map(c => `<span style="--c:${i++}">${esc(c)}</span>`).join('')}</span>`).join(' ');
   }
 
   function stats(app) {
