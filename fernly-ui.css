@@ -694,3 +694,9 @@ html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page .stats > .stat { transit
   html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table tbody tr td :is(small, .sub, .muted) { color: var(--fy-sub) !important; }
   html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table tbody tr td::before { color: var(--fy-faint) !important; }
 }
+@media (max-width: 720px) {
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page table tbody tr td :is(b, strong) { color: var(--fy-text) !important; }
+  /* Header buttons: two per row with full words, never squeezed into one line. */
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > header .actions { width: 100%; }
+  html body.ea360-interface.fy-on:not(#fy-x) #app.fy-page > header .actions > :is(button, a) { flex: 1 1 calc(50% - 5px); min-width: 0; white-space: nowrap; padding: 0 12px !important; }
+}
