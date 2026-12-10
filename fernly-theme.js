@@ -132,10 +132,12 @@
     '✓': '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
     '↻': '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'
   };
+  const APP_RELOAD = '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/><path d="M15.5 14a3.5 3.5 0 1 1-1-2.5"/><path d="M15 10.5v2h-2"/>';
   function topIcons() {
     document.querySelectorAll('.command-actions button.command-icon').forEach(btn => {
       const text = [...btn.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('');
-      const icon = ICONS[text];
+      // The Windows app's "Refresh CRM" reloads the whole window; keep it apart from the data sync arrow.
+      const icon = btn.id === 'windows-app-refresh' ? APP_RELOAD : ICONS[text];
       if (!icon) return;
       [...btn.childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); });
       btn.insertAdjacentHTML('afterbegin', `<svg class="fy-icon" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`);
