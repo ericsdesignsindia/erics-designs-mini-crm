@@ -1821,6 +1821,11 @@ html body.ea360-interface #app#app .outsourcing-panel input[type="number"] { min
 .referral-fields select, .referral-fields input[type="number"] { width: 100%; min-height: 44px; box-sizing: border-box; }
 @media (max-width: 900px) { .referral-fields { grid-template-columns: 1fr 1fr; } .referral-fields .outsourcing-check { grid-column: 1 / -1; } }
 @media (max-width: 420px) { .referral-fields { grid-template-columns: 1fr; } }
+.referral-lines { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 16px; }
+.referral-lines > p { grid-column: 1 / -1; margin: 0 0 4px; }
+.referral-line { min-height: 40px; }
+.referral-line span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.referral-line small { color: var(--muted, #9aa4b8); white-space: nowrap; }
 /* Commissions page tables become stacked cards on phones (same pattern as the client ledger). */
 @media (max-width: 720px) {
   html body.ea360-interface #app#app .referral-table { min-width: 0; }

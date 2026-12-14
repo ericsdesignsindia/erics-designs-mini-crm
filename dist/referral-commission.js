@@ -93,6 +93,24 @@
     handled.add(doc.id);
   }
 
+  // " on 3 of 5 services" when some services are unticked.
+  function linesNote(doc) {
+    const items = doc.items || [];
+    const ticked = items.filter(item => item && item.referralSkip !== true).length;
+    return ticked === items.length ? '' : ` on ${ticked} of ${items.length} services`;
+  }
+
+  function linesHtml(doc) {
+    const items = doc.items || [];
+    if (items.length < 2) return '';
+    const rows = items.map((item, index) => {
+      const name = String((item && item.name) || '').trim() || `Line ${index + 1}`;
+      const amount = Number(item && item.qty) * Number(item && item.rate) || 0;
+      return `<label class="outsourcing-check referral-line"><input type="checkbox" data-rc-line="${index}" ${item && item.referralSkip === true ? '' : 'checked'} aria-label="Commission on ${esc(name)}"><span>${esc(name)}</span><small>${esc(money(amount, doc.currency))}</small></label>`;
+    }).join('');
+    return `<div class="referral-lines"><p class="sub">Commission on these services (untick the ones it does not apply to):</p>${rows}</div>`;
+  }
+
   function summaryText(doc) {
     const ref = doc.referral;
     if (!ref) return 'No referral commission on this invoice.';
@@ -101,12 +119,12 @@
     const allDocs = (typeof db !== 'undefined' && db && db.documents) || [];
     const preview = engine.invoiceCommission({ ...doc, type: 'Invoice', status: 'Sent', payments: [] }, totals, doc.type === 'Invoice' ? allDocs : null);
     if (doc.type !== 'Invoice') {
-      return `Commission ${money(preview.full, preview.currency)} on this ${doc.type === 'Proforma' ? 'proforma' : 'quotation'} · carries to the invoice made from it, owed only as the client pays`;
+      return `Commission ${money(preview.full, preview.currency)}${linesNote(doc)} on this ${doc.type === 'Proforma' ? 'proforma' : 'quotation'} · carries to the invoice made from it, owed only as the client pays`;
     }
     const counted = engine.invoiceCommission(doc, totals, allDocs);
     const owed = counted ? counted.earned : 0;
     const warn = engine.reviewInvoice(db, doc).otherCurrency ? ' · Commission was paid in another currency: check before paying more' : '';
-    return `Commission ${money(preview.full, preview.currency)} · owed so far ${money(owed, preview.currency)} (follows client payments)${warn}`;
+    return `Commission ${money(preview.full, preview.currency)}${linesNote(doc)} · owed so far ${money(owed, preview.currency)} (follows client payments)${warn}`;
   }
 
   function panelHtml(doc) {
@@ -133,6 +151,7 @@
         <label class="outsourcing-field"><span>${ref.type === 'fixed' ? 'Amount' : 'Percent'}</span><input type="number" data-rc-value min="0" step="0.01" inputmode="decimal" value="${esc(ref.value ?? '')}" ${on ? '' : 'disabled'} aria-label="Commission value"></label>
         <label class="outsourcing-check" title="${esc(defaultNote)}"><input type="checkbox" data-rc-default ${pendingDefault.has(doc.id) ? 'checked' : ''} ${on ? '' : 'disabled'}><span>Save as this client's default</span></label>
       </div>
+      ${on ? linesHtml(doc) : ''}
       <p class="outsourcing-summary" data-rc-summary aria-live="polite">${esc(summaryText(doc))}</p>`;
   }
 
@@ -172,6 +191,13 @@
     if (!panel || !doc) return;
     handled.add(doc.id);
     const target = event.target;
+    if (target.matches('[data-rc-line]')) {
+      const item = doc.items[Number(target.getAttribute('data-rc-line'))];
+      if (item) { if (target.checked) delete item.referralSkip; else item.referralSkip = true; }
+      const summary = panel.querySelector('[data-rc-summary]');
+      if (summary) summary.textContent = summaryText(doc);
+      return;
+    }
     const partnerId = panel.querySelector('[data-rc-partner]').value;
     if (!partnerId) {
       delete doc.referral;

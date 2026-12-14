@@ -242,3 +242,27 @@ test('quotations never create bills', () => {
   sync(state);
   assert.equal(state.vendorBills.length, 0);
 });
+
+test('percent deal counts only ticked services', () => {
+  const doc = invoice({ discount: 10, tax: 18, items: [{ qty: 1, rate: 10000 }, { qty: 1, rate: 5000, referralSkip: true }] });
+  const r = invoiceCommission(doc, totals);
+  assert.equal(r.base, 9000);
+  assert.equal(r.full, 900);
+});
+
+test('fixed deal from a quotation splits by ticked services only', () => {
+  const ref = { partnerId: 'p1', kind: 'client', type: 'fixed', value: 5000 };
+  const quote = { id: 'q3', type: 'Quotation', status: 'Accepted', currency: 'INR', discount: 0, tax: 0, referral: ref, payments: [],
+    items: [{ name: 'A', qty: 1, rate: 30000 }, { name: 'B', qty: 1, rate: 10000, referralSkip: true }, { name: 'C', qty: 1, rate: 20000 }] };
+  const mk = (id, items) => invoice({ id, sourceId: 'q3', items, referral: { ...ref }, payments: [pay(1)] });
+  const docs = [quote, mk('ia', [quote.items[0]]), mk('ib', [quote.items[1]]), mk('ic', [quote.items[2]])];
+  assert.equal(invoiceCommission(docs[1], totals, docs).full, 3000);
+  assert.equal(invoiceCommission(docs[2], totals, docs).full, 0);
+  assert.equal(invoiceCommission(docs[3], totals, docs).full, 2000);
+});
+
+test('no ticked services means no bill', () => {
+  const state = stateWith(invoice({ items: [{ qty: 1, rate: 10000, referralSkip: true }], payments: [pay(10000)] }));
+  sync(state);
+  assert.equal(state.vendorBills.length, 0);
+});

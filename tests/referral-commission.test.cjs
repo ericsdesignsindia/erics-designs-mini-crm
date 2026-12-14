@@ -190,3 +190,17 @@ test('panel shows on quotations and proformas too', () => {
     assert.ok(html.includes('carries to the invoice'), type);
   }
 });
+
+test('panel lists each service with a commission tick', () => {
+  const doc = { id: 'd5', type: 'Quotation', currency: 'INR', client: { name: 'Acme' }, payments: [],
+    items: [{ name: 'Logo <b>', qty: 1, rate: 10000 }, { name: 'SEO', qty: 1, rate: 5000, referralSkip: true }],
+    referral: { partnerId: 'p1', kind: 'client', type: 'percent', value: 10 } };
+  const { app } = setup('Documents', { draft: doc });
+  const html = app.appended.innerHTML;
+  assert.ok(html.includes('data-rc-line="0" checked'));
+  assert.ok(html.includes('data-rc-line="1" '));
+  assert.ok(!html.includes('data-rc-line="1" checked'));
+  assert.ok(html.includes('Logo &lt;b&gt;'));
+  assert.ok(html.includes('Commission ₹1,000.00'));
+  assert.ok(html.includes('1 of 2 services'));
+});

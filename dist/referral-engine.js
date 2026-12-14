@@ -44,7 +44,18 @@
     return null;
   }
 
-  const netOf = (doc, totalsFn) => { const t = totalsFn(doc); return round2(num(t.subtotal) - num(t.discount)); };
+  // Lines can be left out of the commission (item.referralSkip = true, set by the untick in the panel).
+  const counts = item => !!item && item.referralSkip !== true;
+  const lineAmount = (doc, item) => round2(doc.type === 'Proforma' && item.proformaAmount != null ? num(item.proformaAmount) : num(item.qty) * num(item.rate));
+
+  // Commission base before tax: whole invoice after discount when every line counts,
+  // otherwise only the ticked lines after the same discount.
+  function netOf(doc, totalsFn) {
+    const items = (doc && doc.items) || [];
+    if (items.every(counts)) { const t = totalsFn(doc); return round2(num(t.subtotal) - num(t.discount)); }
+    const sub = round2(items.filter(counts).reduce((s, item) => s + lineAmount(doc, item), 0));
+    return round2(sub * (1 - num(doc.discount) / 100));
+  }
 
   // docs (optional): all documents. With them, a fixed deal on an invoice made from a quotation is
   // split by the invoice's share of the quotation (before tax), so split invoices never pay it twice.
@@ -52,11 +63,12 @@
     if (!countedInvoice(doc) || !validReferral(doc.referral)) return null;
     const t = totalsFn(doc);
     const ref = doc.referral;
-    let base = ref.type === 'percent' ? round2(num(t.subtotal) - num(t.discount)) : round2(ref.value);
+    let base = ref.type === 'percent' ? netOf(doc, totalsFn) : round2(ref.value);
     if (ref.type === 'fixed') {
       const quote = rootQuotation(doc, docs);
       const quoteNet = quote ? netOf(quote, totalsFn) : 0;
       if (quoteNet > 0) base = round2(ref.value * Math.min(1, Math.max(0, netOf(doc, totalsFn) / quoteNet)));
+      else if (!((doc.items || []).some(counts))) base = 0;
     }
     const full = ref.type === 'percent' ? round2(base * ref.value / 100) : base;
     const ratio = num(t.total) > 0 ? Math.min(1, Math.max(0, num(t.paid) / num(t.total))) : 0;
