@@ -85,10 +85,13 @@
       const currency = commission ? commission.currency : 'INR';
       const mine = bills.filter(b => isCommissionFor(b, invoiceId));
       const covered = round2(mine.filter(b => isSettled(b) && billCurrency(b) === currency).reduce((s, b) => s + num(b.amount), 0));
+      // Commission already settled in another currency (the invoice currency was changed later):
+      // raise nothing new, so the partner is never paid twice. The page and panel flag it for a check.
+      const otherCurrency = mine.some(b => isSettled(b) && billCurrency(b) !== currency);
       const opens = mine.filter(b => isAuto(b) && b.status !== 'Paid');
       opens.slice(1).forEach(remove); // duplicates: keep the first open bill only
       const open = opens[0];
-      const remaining = commission ? round2(commission.earned - covered) : 0;
+      const remaining = commission && !otherCurrency ? round2(commission.earned - covered) : 0;
       if (remaining > EPSILON) {
         if (open) {
           const amountChanged = round2(open.amount) !== remaining;
@@ -130,6 +133,13 @@
     return result;
   }
 
+  // Review flag for one invoice: commission settled in a currency other than the invoice's.
+  function reviewInvoice(state, doc) {
+    const currency = (doc && doc.currency) || 'INR';
+    const otherCurrency = !!doc && ((state && state.vendorBills) || []).some(b => isCommissionFor(b, doc.id) && isSettled(b) && billCurrency(b) !== currency);
+    return { otherCurrency };
+  }
+
   // Per partner and currency: commission earned (bills raised), paid and still due.
   function partnerSummary(state) {
     const partners = (state && Array.isArray(state.referralPartners)) ? state.referralPartners : [];
@@ -152,7 +162,7 @@
       .sort((a, b) => a.currency.localeCompare(b.currency) || a.partner.localeCompare(b.partner));
   }
 
-  const api = { CATEGORY, validReferral, invoiceCommission, syncCommissionBills, partnerSummary };
+  const api = { CATEGORY, validReferral, invoiceCommission, syncCommissionBills, reviewInvoice, partnerSummary };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.crmReferral = api;
 })(typeof window !== 'undefined' ? window : globalThis);

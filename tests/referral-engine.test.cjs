@@ -193,3 +193,27 @@ test('partnerSummary splits currency', () => {
   assert.deepEqual(rows[0], { partnerId: 'p1', partner: 'Ravi', currency: 'AED', earned: 100, paid: 0, due: 100 });
   assert.deepEqual(rows[1], { partnerId: 'p1', partner: 'Ravi', currency: 'INR', earned: 800, paid: 500, due: 300 });
 });
+
+test('currency change after a paid bill creates no new bill and flags it', () => {
+  const doc = invoice({ payments: [pay(10000)] });
+  const state = stateWith(doc);
+  sync(state);
+  state.vendorBills[0].status = 'Paid';
+  doc.currency = 'AED';
+  const result = sync(state);
+  assert.equal(state.vendorBills.length, 1, 'no second bill in AED');
+  assert.equal(result.created.length, 0);
+  const { reviewInvoice } = require('../referral-engine.js');
+  assert.equal(reviewInvoice(state, doc).otherCurrency, true);
+  assert.equal(reviewInvoice(stateWith(invoice()), invoice()).otherCurrency, false);
+});
+
+test('currency change removes the open bill in the old currency only when a paid one exists elsewhere', () => {
+  const doc = invoice({ payments: [pay(5000)] });
+  const state = stateWith(doc);
+  sync(state); // open INR 500
+  doc.currency = 'AED';
+  sync(state); // no settled bills: open bill follows to AED
+  assert.equal(state.vendorBills.length, 1);
+  assert.equal(state.vendorBills[0].currency, 'AED');
+});

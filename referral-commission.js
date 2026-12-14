@@ -9,8 +9,10 @@
  * - persist() runs syncCommissionBills first, so bills land in the same save;
  * - editing an automatic commission bill by hand detaches it (same as provider bills);
  * - a Commissions view: partners, partner summary, open bills, invoices with commission.
- * Partners: db.referralPartners. Invoice link: doc.referral. Client default: client.referral
- * (carried to db.clients by saveDoc's client merge).
+ * Partners: db.referralPartners. Invoice link: doc.referral. Client defaults: db.referralDefaults
+ * ({ id, client: lower-case client name, partnerId, kind, type, value }), written only when the
+ * user ticks "Save as this client's default" and the invoice is saved. Never stored on doc.client,
+ * so reopening an old invoice can never bring back an old default.
  */
 (function () {
   if (window.__referralInstalled) return;
@@ -47,21 +49,43 @@
     return typeof draft !== 'undefined' && draft && draft.type === 'Invoice' && Array.isArray(draft.items) ? draft : null;
   }
 
-  function clientRecord(doc) {
-    const name = String((doc && doc.client && doc.client.name) || '').trim().toLowerCase();
-    const list = typeof db !== 'undefined' && db && Array.isArray(db.clients) ? db.clients : [];
-    return name ? list.find(c => c && String(c.name || '').trim().toLowerCase() === name) || null : null;
-  }
+  const clientKey = doc => String((doc && doc.client && doc.client.name) || '').trim().toLowerCase();
+  const defaults = () => (typeof db !== 'undefined' && db && Array.isArray(db.referralDefaults) ? db.referralDefaults : []);
+  const clientDefault = doc => { const key = clientKey(doc); return key ? defaults().find(d => d && d.client === key) || null : null; };
 
   // ---- Editor panel ----
   const handled = new Set(); // draft ids whose client default was applied or whose panel was edited
+  const pendingDefault = new Set(); // draft ids ticked "Save as this client's default"; applied when saved
+
+  function markDefault(doc, on) {
+    if (!doc || !doc.id) return;
+    if (on) pendingDefault.add(doc.id); else pendingDefault.delete(doc.id);
+  }
+
+  // On save: the saved copy of each ticked invoice becomes its client's default.
+  function applyPendingDefaults() {
+    if (!pendingDefault.size || typeof db === 'undefined' || !db) return;
+    const docs = Array.isArray(db.documents) ? db.documents : [];
+    [...pendingDefault].forEach(id => {
+      const doc = docs.find(d => d && d.id === id);
+      if (!doc) return; // not saved yet
+      pendingDefault.delete(id);
+      const key = clientKey(doc);
+      if (!key || !engine.validReferral(doc.referral)) return;
+      if (!Array.isArray(db.referralDefaults)) db.referralDefaults = [];
+      const ref = doc.referral;
+      const entry = { client: key, partnerId: ref.partnerId, kind: ref.kind === 'vendor' ? 'vendor' : 'client', type: ref.type, value: ref.value };
+      const at = db.referralDefaults.findIndex(d => d && d.client === key);
+      if (at >= 0) db.referralDefaults.splice(at, 1, { ...db.referralDefaults[at], ...entry });
+      else db.referralDefaults.push({ id: typeof uid === 'function' ? uid() : 'rd-' + Date.now(), ...entry });
+    });
+  }
 
   function applyClientDefault(doc) {
     if (doc.referral || handled.has(doc.id)) return;
     const saved = typeof db !== 'undefined' && db && Array.isArray(db.documents) && db.documents.some(d => d && d.id === doc.id);
     if (saved) return;
-    const client = clientRecord(doc);
-    const ref = client && client.referral;
+    const ref = clientDefault(doc);
     if (!engine.validReferral(ref) || !partnerById(ref.partnerId)) return;
     doc.referral = { partnerId: ref.partnerId, kind: ref.kind === 'vendor' ? 'vendor' : 'client', type: ref.type, value: ref.value };
     handled.add(doc.id);
@@ -75,14 +99,16 @@
     const preview = engine.invoiceCommission({ ...doc, type: 'Invoice', status: 'Sent' }, totals);
     const counted = engine.invoiceCommission(doc, totals);
     const owed = counted ? counted.earned : 0;
-    return `Commission ${money(preview.full, preview.currency)} · owed so far ${money(owed, preview.currency)} (follows client payments)`;
+    const warn = engine.reviewInvoice(db, doc).otherCurrency ? ' · Commission was paid in another currency: check before paying more' : '';
+    return `Commission ${money(preview.full, preview.currency)} · owed so far ${money(owed, preview.currency)} (follows client payments)${warn}`;
   }
 
   function panelHtml(doc) {
     const ref = doc.referral || {};
     const list = partners();
-    const client = clientRecord(doc);
-    const isDefault = !!(client && client.referral && ref.partnerId && client.referral.partnerId === ref.partnerId);
+    const saved = clientDefault(doc);
+    const savedPartner = saved && partnerById(saved.partnerId);
+    const defaultNote = savedPartner ? `Client default: ${savedPartner.name}, ${dealText(saved.type, saved.value, doc.currency)}` : 'No default for this client yet';
     const options = ['<option value="">No referral partner</option>']
       .concat(list.map(p => `<option value="${esc(p.id)}"${p.id === ref.partnerId ? ' selected' : ''}>${esc(p.name)}</option>`)).join('');
     const on = !!ref.partnerId;
@@ -99,7 +125,7 @@
           <option value="percent"${ref.type !== 'fixed' ? ' selected' : ''}>% of invoice before tax</option>
           <option value="fixed"${ref.type === 'fixed' ? ' selected' : ''}>Fixed amount</option></select></label>
         <label class="outsourcing-field"><span>${ref.type === 'fixed' ? 'Amount' : 'Percent'}</span><input type="number" data-rc-value min="0" step="0.01" inputmode="decimal" value="${esc(ref.value ?? '')}" ${on ? '' : 'disabled'} aria-label="Commission value"></label>
-        <label class="outsourcing-check"><input type="checkbox" data-rc-default ${isDefault ? 'checked' : ''} ${on ? '' : 'disabled'}><span>Use for this client's next invoices</span></label>
+        <label class="outsourcing-check" title="${esc(defaultNote)}"><input type="checkbox" data-rc-default ${pendingDefault.has(doc.id) ? 'checked' : ''} ${on ? '' : 'disabled'}><span>Save as this client's default</span></label>
       </div>
       <p class="outsourcing-summary" data-rc-summary aria-live="polite">${esc(summaryText(doc))}</p>`;
   }
@@ -143,6 +169,7 @@
     const partnerId = panel.querySelector('[data-rc-partner]').value;
     if (!partnerId) {
       delete doc.referral;
+      markDefault(doc, false);
       if (event.type === 'change') renderEditorPanel();
       return;
     }
@@ -159,11 +186,7 @@
         value: readValue(panel)
       };
     }
-    const box = panel.querySelector('[data-rc-default]');
-    if (doc.client && typeof doc.client === 'object') {
-      if (box && box.checked) doc.client.referral = { ...doc.referral };
-      else if (target.matches('[data-rc-default]')) doc.client.referral = null;
-    }
+    if (target.matches('[data-rc-default]')) markDefault(doc, target.checked);
     if (event.type === 'change' && !target.matches('[data-rc-value]')) {
       renderEditorPanel();
     } else {
@@ -182,6 +205,7 @@
   // ---- Bills follow invoices: sync inside every save ----
   function syncOnSave() {
     const messages = [];
+    try { applyPendingDefaults(); } catch (error) { console.error('Saving the client default failed', error); }
     try {
       const result = window.crmReferral.syncCommissionBills(db, { today: today(), totalsFn: totals });
       result.created.forEach(b => messages.push(`Commission bill created: ${b.vendor} ${money(b.amount, b.currency)} (${b.sourceInvoiceNumber})`));
@@ -269,7 +293,7 @@
         <td data-label="Deal">${esc(dealText(doc.referral.type, doc.referral.value, c.currency))}</td>
         <td data-label="Commission" class="num">${esc(money(c.full, c.currency))}</td>
         <td data-label="Client paid">${esc(`${Math.round(c.ratio * 100)}%`)}</td>
-        <td data-label="Owed so far" class="num">${esc(money(c.earned, c.currency))}</td></tr>`);
+        <td data-label="Owed so far" class="num">${esc(money(c.earned, c.currency))}${engine.reviewInvoice(db, doc).otherCurrency ? '<span class="outsourcing-note">Paid in another currency — check</span>' : ''}</td></tr>`);
     });
     if (!rows.length) return '<p class="sub">No invoices with a referral partner yet. Pick a partner in the invoice editor, under "Referral commission".</p>';
     return `<div class="outsourcing-report-scroll"><table class="outsourcing-report-table">
@@ -334,10 +358,11 @@
     if (!confirm(`Delete ${p.name}? Paid commission stays in Accounts. Invoices linked to ${p.name} stop creating commission bills.`)) return;
     commitChange(() => {
       db.referralPartners = partners().filter(x => x.id !== id);
+      if (Array.isArray(db.referralDefaults)) db.referralDefaults = db.referralDefaults.filter(d => d && d.partnerId !== id);
     }, `Deleted referral partner ${p.name}`);
   }
 
-  window.crmReferralUi = { panelHtml, pageHtml, editPartner: guarded(editPartner), deletePartner: guarded(deletePartner) };
+  window.crmReferralUi = { panelHtml, pageHtml, markDefault, editPartner: guarded(editPartner), deletePartner: guarded(deletePartner) };
 
   // ---- Navigation ----
   function addNavButton() {

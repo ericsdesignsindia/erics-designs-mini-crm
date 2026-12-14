@@ -133,13 +133,6 @@ test('editor panel shows for invoices only and never names the client portal', (
   assert.equal(quote.app.appended, undefined);
 });
 
-test('new invoice for a client with a saved default starts with it', () => {
-  const draft = { id: 'd2', type: 'Invoice', currency: 'INR', client: { name: 'acme' }, items: [{ qty: 1, rate: 2000 }], payments: [] };
-  const { context } = setup('Documents', { draft });
-  context.db.clients[0].referral = { partnerId: 'p1', kind: 'vendor', type: 'fixed', value: 300 };
-  context.render();
-  assert.deepEqual({ ...context.draft.referral }, { partnerId: 'p1', kind: 'vendor', type: 'fixed', value: 300 });
-});
 
 test('pages load the engine before the module, both before the Fernly theme', () => {
   for (const page of ['classic.html', 'index.html']) {
@@ -152,4 +145,38 @@ test('pages load the engine before the module, both before the Fernly theme', ()
   const sync = read('scripts/sync-dist.cjs');
   assert.ok(sync.includes("'referral-engine.js'"));
   assert.ok(sync.includes("'referral-commission.js'"));
+});
+
+test('client default is saved only when ticked, on save, in referralDefaults', () => {
+  const doc = { id: 'd9', type: 'Invoice', currency: 'INR', client: { name: 'Acme' }, items: [{ qty: 1, rate: 1000 }], payments: [], referral: { partnerId: 'p1', kind: 'client', type: 'percent', value: 10 } };
+  const { context } = setup('Documents', { draft: doc });
+  context.persist();
+  assert.equal((context.db.referralDefaults || []).length, 0, 'not ticked: no default');
+  context.crmReferralUi.markDefault(doc, true);
+  context.persist();
+  assert.equal((context.db.referralDefaults || []).length, 0, 'not saved yet: draft not in documents');
+  context.db.documents.push(JSON.parse(JSON.stringify(doc)));
+  context.persist();
+  const d = context.db.referralDefaults;
+  assert.equal(d.length, 1);
+  assert.equal(d[0].client, 'acme');
+  assert.equal(d[0].value, 10);
+  assert.equal(doc.client.referral, undefined, 'never stored on the client object');
+});
+
+test('one-off deal change and old invoices never touch the default', () => {
+  const doc = { id: 'd8', type: 'Invoice', currency: 'INR', client: { name: 'Acme' }, items: [{ qty: 1, rate: 1000 }], payments: [], referral: { partnerId: 'p1', kind: 'client', type: 'percent', value: 5 } };
+  const { context } = setup('Documents', { draft: doc });
+  context.db.referralDefaults = [{ id: 'rd1', client: 'acme', partnerId: 'p1', kind: 'client', type: 'percent', value: 10 }];
+  context.db.documents.push(JSON.parse(JSON.stringify(doc)));
+  context.persist();
+  assert.equal(context.db.referralDefaults[0].value, 10);
+});
+
+test('new invoice uses referralDefaults', () => {
+  const draft = { id: 'd7', type: 'Invoice', currency: 'INR', client: { name: 'ACME ' }, items: [{ qty: 1, rate: 2000 }], payments: [] };
+  const { context } = setup('Documents', { draft });
+  context.db.referralDefaults = [{ id: 'rd1', client: 'acme', partnerId: 'p1', kind: 'vendor', type: 'fixed', value: 300 }];
+  context.render();
+  assert.deepEqual({ ...context.draft.referral }, { partnerId: 'p1', kind: 'vendor', type: 'fixed', value: 300 });
 });

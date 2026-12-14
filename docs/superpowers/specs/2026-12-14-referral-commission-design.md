@@ -10,7 +10,7 @@ Eric sometimes pays commission to people who bring him a client or introduce him
 
 - **Referral partners:** a list of people. Each has a name, a phone, a note and a usual deal: a % of the invoice, or a fixed amount.
 - **Link on an invoice:** the document editor gets an internal "Referral commission" panel. In it you pick the partner, the reason (brought the client / introduced a vendor) and the deal (% or fixed). The partner's usual deal fills in first, and you can change it per invoice.
-  - A "Use for this client's next invoices" tick saves the link on the client. New invoices for that client start with it. This is how one link covers a whole client or project.
+  - A "Save as this client's default" tick, applied when the invoice is saved, stores the deal in `db.referralDefaults` (keyed by client name, never on the client record). New invoices for that client start with it.
 - **Commission bills follow client payments:** owed = commission × the share of the invoice the client has paid.
   - % deal: the base is the invoice after discount and before tax.
   - Fixed deal: the fixed amount, in the same paid share.
@@ -43,7 +43,7 @@ Eric sometimes pays commission to people who bring him a client or introduce him
 - **Data:**
   - `db.referralPartners`: `[{ id, name, phone, note, defaultType: 'percent'|'fixed', defaultValue }]`.
   - `doc.referral`: `{ partnerId, kind: 'client'|'vendor', type: 'percent'|'fixed', value }`.
-  - `client.referral` has the same shape, as the default for new invoices.
+  - `db.referralDefaults`: `[{ id, client: lower-case client name, partnerId, kind, type, value }]`, the default for new invoices.
   - Sync merges every top-level key, so the new key needs no server change.
 - **Engine:** `referral-engine.js`, pure and testable like outsourcing-engine.js:
   - `invoiceCommission(doc, totalsFn)`;
