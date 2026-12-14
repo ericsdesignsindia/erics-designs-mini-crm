@@ -2,7 +2,12 @@
 'use strict';
 const FORMAT={Quotation:{title:'QUOTATION',payment:false},Invoice:{title:'INVOICE',payment:true},Proforma:{title:'PROFORMA INVOICE',payment:true},Receipt:{title:'PAYMENT RECEIPT',payment:false}};
 const typeOf=t=>t==='Final Invoice'?'Invoice':FORMAT[t]?t:'Quotation';
-const clean=v=>String(v??'').replace(/₹/g,'INR ').replace(/[\u2013\u2014]/g,'-').replace(/[\u2018\u2019]/g,"'");
+// jsPDF's built-in fonts only know WinAnsi: one other character makes it write the whole line as
+// 2-byte text ("%Ï" and spaced-out letters). Map common shapes, then drop anything left over.
+const WINANSI_EXTRA='€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+const clean=v=>String(v??'').replace(/₹/g,'INR ').replace(/[\u2013\u2014]/g,'-').replace(/[\u2018\u2019]/g,"'")
+ .replace(/[●▪◦■□○◆◇▸▹►▶‣⁃∙⦁➤➢➔]/g,'•').replace(/[→⇒⟶]/g,'->').replace(/[←⇐]/g,'<-').replace(/[✓✔☑]/g,'v')
+ .replace(/[^\n\t\x20-\x7e\xa0-\xff]/gu,c=>WINANSI_EXTRA.includes(c)?c:'');
 function buildPdf(doc,inputType,jsPDF,logo,qr){
  const type=typeOf(inputType||doc.type),quote=type==='Quotation',receipt=type==='Receipt',voucher=receipt&&doc.receiptKind==='Payment voucher',f=FORMAT[type],title=type==='Invoice'&&doc.billingMode==='service-wise'?'BALANCE INVOICE':f.title,pdf=new jsPDF({unit:'mm',format:'a4',compress:true});
  const b=doc.business||{},client=doc.client||{},m=18,r=192,w=r-m,gold=[153,115,51],ink=[32,29,26],muted=[105,99,87];let y=20;
@@ -41,6 +46,6 @@ function buildPdf(doc,inputType,jsPDF,logo,qr){
 }
 async function asset(path){const response=await fetch(path,{cache:'no-store'});if(!response.ok)throw new Error('Document image could not be loaded. Please reload the CRM.');const blob=await response.blob();return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob)})}
 async function file(doc,type){const jsPDF=root.jspdf?.jsPDF||(await root.loadInvoicePdfLibrary());const [logo,qr]=await Promise.all([asset('./assets/reference-document-logo.png'),FORMAT[type].payment?asset('./assets/reference-payment-qr.png'):null]);const pdf=buildPdf(doc,type,jsPDF,logo,qr);return new File([pdf.output('blob')],(doc.number||'document').replace(/[\\/:*?"<>|]/g,'-')+'.pdf',{type:'application/pdf'})}
-if(typeof module!=='undefined'&&module.exports)module.exports={buildPdf,FORMAT};
+if(typeof module!=='undefined'&&module.exports)module.exports={buildPdf,FORMAT,clean};
 if(root?.document){root.createDocumentPdf=doc=>file(doc,typeOf(doc.type));root.createInvoicePdf=doc=>file(doc,'Invoice');root.createQuotationPdf=doc=>file(doc,'Quotation');root.createProformaPdf=doc=>file(doc,'Proforma');root.createPaymentReceiptPdf=doc=>{const voucher=doc?.receiptKind==='Payment voucher';return file({...doc,type:'Receipt',terms:doc.receiptNotes||(voucher?'This voucher confirms the payment made by Eric’s Designs.':'This receipt confirms the payments listed above.'),number:(doc.number||'')+(voucher?' VOUCHER':' RECEIPT')},'Receipt')};}
 })(typeof window!=='undefined'?window:globalThis);
