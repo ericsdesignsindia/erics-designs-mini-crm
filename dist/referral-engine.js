@@ -29,11 +29,35 @@
 
   const countedInvoice = doc => !!doc && doc.type === 'Invoice' && doc.status !== 'Draft' && doc.status !== 'Cancelled';
 
-  function invoiceCommission(doc, totalsFn) {
+  // The quotation an invoice came from (through proformas), following sourceId/rootId links.
+  function rootQuotation(doc, docs) {
+    if (!Array.isArray(docs)) return null;
+    let current = doc;
+    for (let step = 0; step < 6 && current; step++) {
+      const id = current.rootId || current.sourceId;
+      if (!id || id === current.id) return null;
+      const parent = docs.find(d => d && d.id === id);
+      if (!parent) return null;
+      if (parent.type === 'Quotation') return parent;
+      current = parent;
+    }
+    return null;
+  }
+
+  const netOf = (doc, totalsFn) => { const t = totalsFn(doc); return round2(num(t.subtotal) - num(t.discount)); };
+
+  // docs (optional): all documents. With them, a fixed deal on an invoice made from a quotation is
+  // split by the invoice's share of the quotation (before tax), so split invoices never pay it twice.
+  function invoiceCommission(doc, totalsFn, docs) {
     if (!countedInvoice(doc) || !validReferral(doc.referral)) return null;
     const t = totalsFn(doc);
     const ref = doc.referral;
-    const base = ref.type === 'percent' ? round2(num(t.subtotal) - num(t.discount)) : round2(ref.value);
+    let base = ref.type === 'percent' ? round2(num(t.subtotal) - num(t.discount)) : round2(ref.value);
+    if (ref.type === 'fixed') {
+      const quote = rootQuotation(doc, docs);
+      const quoteNet = quote ? netOf(quote, totalsFn) : 0;
+      if (quoteNet > 0) base = round2(ref.value * Math.min(1, Math.max(0, netOf(doc, totalsFn) / quoteNet)));
+    }
     const full = ref.type === 'percent' ? round2(base * ref.value / 100) : base;
     const ratio = num(t.total) > 0 ? Math.min(1, Math.max(0, num(t.paid) / num(t.total))) : 0;
     return { currency: doc.currency || 'INR', base, full, ratio, earned: round2(full * ratio) };
@@ -73,7 +97,7 @@
     // Every invoice with a target, plus every invoice that still has an open auto bill.
     const invoices = new Map();
     (state.documents || []).forEach(doc => {
-      const commission = invoiceCommission(doc, totalsFn);
+      const commission = invoiceCommission(doc, totalsFn, state.documents);
       const partner = commission && partners.find(p => p && p.id === doc.referral.partnerId);
       if (commission && partner && !invoices.has(doc.id)) invoices.set(doc.id, { doc, commission, partner });
     });

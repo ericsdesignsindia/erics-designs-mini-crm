@@ -23,6 +23,8 @@
   }
   window.__referralInstalled = true;
   const VIEW = 'Commissions';
+  // Quotations and proformas carry the link: every conversion copies the document, so the invoice gets it.
+  const PANEL_TYPES = ['Quotation', 'Proforma', 'Invoice'];
   const CATEGORY = engine.CATEGORY;
   const guarded = fn => function () {
     try { return fn.apply(this, arguments); } catch (error) { console.error('Referral commission error', error); }
@@ -46,7 +48,7 @@
   const kindText = kind => (kind === 'vendor' ? 'Introduced a vendor' : 'Brought the client');
 
   function currentInvoice() {
-    return typeof draft !== 'undefined' && draft && draft.type === 'Invoice' && Array.isArray(draft.items) ? draft : null;
+    return typeof draft !== 'undefined' && draft && PANEL_TYPES.includes(draft.type) && Array.isArray(draft.items) ? draft : null;
   }
 
   const clientKey = doc => String((doc && doc.client && doc.client.name) || '').trim().toLowerCase();
@@ -96,8 +98,12 @@
     if (!ref) return 'No referral commission on this invoice.';
     if (!engine.validReferral(ref)) return 'Enter a valid commission (a % up to 100, or a fixed amount above zero).';
     if (!partnerById(ref.partnerId)) return 'This partner was deleted. Pick another partner.';
-    const preview = engine.invoiceCommission({ ...doc, type: 'Invoice', status: 'Sent' }, totals);
-    const counted = engine.invoiceCommission(doc, totals);
+    const allDocs = (typeof db !== 'undefined' && db && db.documents) || [];
+    const preview = engine.invoiceCommission({ ...doc, type: 'Invoice', status: 'Sent', payments: [] }, totals, doc.type === 'Invoice' ? allDocs : null);
+    if (doc.type !== 'Invoice') {
+      return `Commission ${money(preview.full, preview.currency)} on this ${doc.type === 'Proforma' ? 'proforma' : 'quotation'} · carries to the invoice made from it, owed only as the client pays`;
+    }
+    const counted = engine.invoiceCommission(doc, totals, allDocs);
     const owed = counted ? counted.earned : 0;
     const warn = engine.reviewInvoice(db, doc).otherCurrency ? ' · Commission was paid in another currency: check before paying more' : '';
     return `Commission ${money(preview.full, preview.currency)} · owed so far ${money(owed, preview.currency)} (follows client payments)${warn}`;
@@ -283,7 +289,7 @@
   function invoicesHtml() {
     const rows = [];
     ((db && db.documents) || []).forEach(doc => {
-      const c = engine.invoiceCommission(doc, totals);
+      const c = engine.invoiceCommission(doc, totals, db.documents);
       if (!c) return;
       const p = partnerById(doc.referral.partnerId);
       rows.push(`<tr>

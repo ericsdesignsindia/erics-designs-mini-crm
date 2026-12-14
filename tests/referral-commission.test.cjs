@@ -123,13 +123,13 @@ test('sidebar button after Outsourced and mobile More entry', () => {
   assert.ok(context.HORIZONTAL_MORE_GROUPS[1].items.includes('Commissions'));
 });
 
-test('editor panel shows for invoices only and never names the client portal', () => {
+test('editor panel shows on invoices, not on other documents', () => {
   const invoice = { id: 'd1', type: 'Invoice', currency: 'INR', client: { name: 'Acme' }, items: [{ qty: 1, rate: 10000 }], payments: [], referral: { partnerId: 'p1', kind: 'client', type: 'percent', value: 10 } };
   const { app } = setup('Documents', { draft: invoice });
   const html = app.appended && app.appended.innerHTML;
   assert.ok(html && html.includes('Referral commission'));
   assert.ok(html.includes('Commission ₹1,000.00'));
-  const quote = setup('Documents', { draft: { ...invoice, type: 'Quotation' } });
+  const quote = setup('Documents', { draft: { ...invoice, type: 'Contract' } });
   assert.equal(quote.app.appended, undefined);
 });
 
@@ -179,4 +179,14 @@ test('new invoice uses referralDefaults', () => {
   context.db.referralDefaults = [{ id: 'rd1', client: 'acme', partnerId: 'p1', kind: 'vendor', type: 'fixed', value: 300 }];
   context.render();
   assert.deepEqual({ ...context.draft.referral }, { partnerId: 'p1', kind: 'vendor', type: 'fixed', value: 300 });
+});
+
+test('panel shows on quotations and proformas too', () => {
+  for (const type of ['Quotation', 'Proforma']) {
+    const doc = { id: 'q-' + type, type, currency: 'INR', client: { name: 'Acme' }, items: [{ qty: 1, rate: 10000 }], payments: [], referral: { partnerId: 'p1', kind: 'client', type: 'percent', value: 10 } };
+    const { app } = setup('Documents', { draft: doc });
+    const html = app.appended && app.appended.innerHTML;
+    assert.ok(html && html.includes('Referral commission'), type);
+    assert.ok(html.includes('carries to the invoice'), type);
+  }
 });

@@ -217,3 +217,28 @@ test('currency change removes the open bill in the old currency only when a paid
   assert.equal(state.vendorBills.length, 1);
   assert.equal(state.vendorBills[0].currency, 'AED');
 });
+
+test('fixed deal from a quotation is split across its invoices by share', () => {
+  const ref = { partnerId: 'p1', kind: 'client', type: 'fixed', value: 6000 };
+  const quote = { id: 'q1', type: 'Quotation', status: 'Accepted', currency: 'INR', discount: 0, tax: 18, items: [{ qty: 1, rate: 30000 }, { qty: 1, rate: 10000 }], referral: ref, payments: [] };
+  const inv1 = invoice({ id: 'i1', sourceId: 'p1x', rootId: 'q1', tax: 18, items: [{ qty: 1, rate: 30000 }], referral: { ...ref }, payments: [pay(35400)] });
+  const inv2 = invoice({ id: 'i2', sourceId: 'q1', tax: 18, items: [{ qty: 1, rate: 10000 }], referral: { ...ref }, payments: [pay(11800)] });
+  const docs = [quote, inv1, inv2];
+  assert.equal(invoiceCommission(inv1, totals, docs).full, 4500);
+  assert.equal(invoiceCommission(inv2, totals, docs).full, 1500);
+  const state = { documents: docs, vendorBills: [], referralPartners: [{ id: 'p1', name: 'Ravi' }] };
+  sync(state);
+  assert.equal(state.vendorBills.reduce((s, b) => s + b.amount, 0), 6000, 'total never above the fixed deal');
+});
+
+test('fixed deal on an invoice with no quotation stays whole', () => {
+  const inv = invoice({ referral: { partnerId: 'p1', type: 'fixed', value: 5000 }, payments: [pay(10000)] });
+  assert.equal(invoiceCommission(inv, totals, [inv]).full, 5000);
+});
+
+test('quotations never create bills', () => {
+  const quote = invoice({ id: 'q2', type: 'Quotation', status: 'Accepted', payments: [pay(10000)] });
+  const state = stateWith(quote);
+  sync(state);
+  assert.equal(state.vendorBills.length, 0);
+});
