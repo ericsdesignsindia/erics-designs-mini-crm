@@ -1821,6 +1821,16 @@ html body.ea360-interface #app#app .outsourcing-panel input[type="number"] { min
 .referral-fields select, .referral-fields input[type="number"] { width: 100%; min-height: 44px; box-sizing: border-box; }
 @media (max-width: 900px) { .referral-fields { grid-template-columns: 1fr 1fr; } .referral-fields .outsourcing-check { grid-column: 1 / -1; } }
 @media (max-width: 420px) { .referral-fields { grid-template-columns: 1fr; } }
+/* Commissions page tables become stacked cards on phones (same pattern as the client ledger). */
+@media (max-width: 720px) {
+  html body.ea360-interface #app#app .referral-table { min-width: 0; }
+  html body.ea360-interface #app#app .referral-table thead { display: none; }
+  html body.ea360-interface #app#app .referral-table tr { display: block; padding: 8px 0; }
+  html body.ea360-interface #app#app .referral-table td { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 0; padding: 4px 10px; text-align: right; overflow-wrap: anywhere; }
+  html body.ea360-interface #app#app .referral-table td::before { content: attr(data-label); font-weight: 600; text-align: left; flex: none; }
+  html body.ea360-interface #app#app .referral-table td.num { white-space: normal; }
+  html body.ea360-interface #app#app .referral-table td .actions { justify-content: flex-end; }
+}
 .outsourcing-report { margin-top: 16px; }
 .outsourcing-report-scroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
 html body.ea360-interface #app#app .outsourcing-report-table { width: 100%; min-width: 720px; border-collapse: collapse; }

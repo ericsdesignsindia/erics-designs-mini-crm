@@ -258,14 +258,14 @@
         <td data-label="Usual deal">${esc(p.defaultValue ? dealText(p.defaultType, p.defaultValue, 'INR') : 'Not set')}</td>
         <td data-label="Actions"><div class="actions"><button type="button" class="smallbtn" onclick="crmReferralUi.editPartner('${esc(p.id)}')">Edit</button><button type="button" class="smallbtn" onclick="crmReferralUi.deletePartner('${esc(p.id)}')">Delete</button></div></td>
       </tr>`).join('');
-    return `<div class="outsourcing-report-scroll"><table class="outsourcing-report-table referral-partners-table">
+    return `<div class="outsourcing-report-scroll"><table class="outsourcing-report-table referral-table referral-partners-table">
       <thead><tr><th>Partner</th><th>Phone</th><th>Usual deal</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   function summaryHtml() {
     const rows = engine.partnerSummary(db);
     if (!rows.length) return '<p class="sub">No commission yet. It appears here once a client pays an invoice that has a referral partner.</p>';
-    return `<div class="outsourcing-report-scroll"><table class="outsourcing-report-table">
+    return `<div class="outsourcing-report-scroll"><table class="outsourcing-report-table referral-table">
       <thead><tr><th>Partner</th><th>Currency</th><th>Earned</th><th>Paid</th><th>Still due</th></tr></thead><tbody>${rows.map(r => `<tr>
         <td data-label="Partner">${esc(r.partner)}</td>
         <td data-label="Currency">${esc(r.currency)}</td>
@@ -302,7 +302,7 @@
         <td data-label="Owed so far" class="num">${esc(money(c.earned, c.currency))}${engine.reviewInvoice(db, doc).otherCurrency ? '<span class="outsourcing-note">Paid in another currency — check</span>' : ''}</td></tr>`);
     });
     if (!rows.length) return '<p class="sub">No invoices with a referral partner yet. Pick a partner in the invoice editor, under "Referral commission".</p>';
-    return `<div class="outsourcing-report-scroll"><table class="outsourcing-report-table">
+    return `<div class="outsourcing-report-scroll"><table class="outsourcing-report-table referral-table">
       <thead><tr><th>Invoice</th><th>Client</th><th>Partner</th><th>Deal</th><th>Commission</th><th>Client paid</th><th>Owed so far</th></tr></thead>
       <tbody>${rows.join('')}</tbody></table></div>`;
   }
