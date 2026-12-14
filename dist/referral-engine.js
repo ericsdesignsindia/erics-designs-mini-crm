@@ -1,0 +1,158 @@
+'use strict';
+
+/*
+ * Referral commission: pure, side-effect-free engine.
+ *
+ * An invoice carries doc.referral = { partnerId, kind, type: 'percent'|'fixed', value }.
+ * Full commission: percent of (subtotal - discount, before tax), or the fixed value.
+ * Owed so far = full x min(1, paid / total): nothing is owed before the client pays.
+ * Commission bills live in state.vendorBills with category 'Referral commission':
+ * - auto: autoReferral === true. The sync owns the open (unpaid) auto bill of each invoice.
+ * - detached: a commission bill for the invoice without autoReferral (edited by hand).
+ * Paid auto bills and detached bills in the invoice currency count as already covered.
+ * Bills never set providerKey, so the Outsourced services code ignores them.
+ */
+(function (root) {
+  const round2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+  const num = v => Number(v) || 0;
+  const EPSILON = 0.009;
+  const CATEGORY = 'Referral commission';
+
+  function validReferral(ref) {
+    if (!ref || typeof ref !== 'object') return false;
+    if (typeof ref.partnerId !== 'string' || !ref.partnerId.trim()) return false;
+    const value = ref.value;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return false;
+    if (ref.type === 'percent') return value <= 100;
+    return ref.type === 'fixed';
+  }
+
+  const countedInvoice = doc => !!doc && doc.type === 'Invoice' && doc.status !== 'Draft' && doc.status !== 'Cancelled';
+
+  function invoiceCommission(doc, totalsFn) {
+    if (!countedInvoice(doc) || !validReferral(doc.referral)) return null;
+    const t = totalsFn(doc);
+    const ref = doc.referral;
+    const base = ref.type === 'percent' ? round2(num(t.subtotal) - num(t.discount)) : round2(ref.value);
+    const full = ref.type === 'percent' ? round2(base * ref.value / 100) : base;
+    const ratio = num(t.total) > 0 ? Math.min(1, Math.max(0, num(t.paid) / num(t.total))) : 0;
+    return { currency: doc.currency || 'INR', base, full, ratio, earned: round2(full * ratio) };
+  }
+
+  function addDays(isoDate, days) {
+    const [y, m, d] = String(isoDate).split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+  }
+
+  // Latest client payment date on the invoice + 7 days; today + 7 when no payment has a date.
+  function dueDate(doc, today) {
+    let latest = '';
+    ((doc && doc.payments) || []).forEach(p => {
+      const date = String((p && p.date) || '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date > latest) latest = date;
+    });
+    return addDays(latest || today, 7);
+  }
+
+  const billCurrency = b => b.currency || 'INR';
+  const isCommissionFor = (b, invoiceId) => !!b && b.category === CATEGORY && b.sourceInvoiceId === invoiceId;
+  const isAuto = b => b.autoReferral === true;
+  const isSettled = b => !isAuto(b) || b.status === 'Paid';
+
+  function syncCommissionBills(state, { today, totalsFn }) {
+    if (!Array.isArray(state.vendorBills)) state.vendorBills = [];
+    const bills = state.vendorBills;
+    const partners = Array.isArray(state.referralPartners) ? state.referralPartners : [];
+    const result = { created: [], updated: [], removed: [] };
+    const remove = bill => {
+      const index = bills.indexOf(bill);
+      if (index >= 0) bills.splice(index, 1);
+      result.removed.push(bill);
+    };
+
+    // Every invoice with a target, plus every invoice that still has an open auto bill.
+    const invoices = new Map();
+    (state.documents || []).forEach(doc => {
+      const commission = invoiceCommission(doc, totalsFn);
+      const partner = commission && partners.find(p => p && p.id === doc.referral.partnerId);
+      if (commission && partner && !invoices.has(doc.id)) invoices.set(doc.id, { doc, commission, partner });
+    });
+    bills.filter(b => b && b.category === CATEGORY && isAuto(b) && b.status !== 'Paid').forEach(b => {
+      if (!invoices.has(b.sourceInvoiceId)) invoices.set(b.sourceInvoiceId, { doc: null, commission: null, partner: null });
+    });
+
+    invoices.forEach(({ doc, commission, partner }, invoiceId) => {
+      const currency = commission ? commission.currency : 'INR';
+      const mine = bills.filter(b => isCommissionFor(b, invoiceId));
+      const covered = round2(mine.filter(b => isSettled(b) && billCurrency(b) === currency).reduce((s, b) => s + num(b.amount), 0));
+      const opens = mine.filter(b => isAuto(b) && b.status !== 'Paid');
+      opens.slice(1).forEach(remove); // duplicates: keep the first open bill only
+      const open = opens[0];
+      const remaining = commission ? round2(commission.earned - covered) : 0;
+      if (remaining > EPSILON) {
+        if (open) {
+          const amountChanged = round2(open.amount) !== remaining;
+          const currencyChanged = billCurrency(open) !== currency;
+          if (open.vendor !== partner.name) open.vendor = partner.name;
+          if (open.partnerId !== partner.id) open.partnerId = partner.id;
+          if (amountChanged || currencyChanged) {
+            const from = open.amount;
+            const fromCurrency = billCurrency(open);
+            open.amount = remaining;
+            open.currency = currency;
+            if (amountChanged) open.due = dueDate(doc, today);
+            result.updated.push({ bill: open, from, fromCurrency, to: remaining });
+          }
+        } else {
+          let n = 1;
+          while (bills.some(b => b && b.id === `rc-${invoiceId}-${n}`)) n++;
+          const bill = {
+            id: `rc-${invoiceId}-${n}`,
+            vendor: partner.name,
+            category: CATEGORY,
+            amount: remaining,
+            currency,
+            due: dueDate(doc, today),
+            status: 'Pending',
+            note: `Referral commission for ${(doc.client && doc.client.name) || ''} · ${doc.number || ''}`,
+            autoReferral: true,
+            sourceInvoiceId: invoiceId,
+            sourceInvoiceNumber: doc.number || '',
+            partnerId: partner.id
+          };
+          bills.push(bill);
+          result.created.push(bill);
+        }
+      } else if (open) {
+        remove(open);
+      }
+    });
+    return result;
+  }
+
+  // Per partner and currency: commission earned (bills raised), paid and still due.
+  function partnerSummary(state) {
+    const partners = (state && Array.isArray(state.referralPartners)) ? state.referralPartners : [];
+    const groups = new Map();
+    ((state && state.vendorBills) || []).forEach(b => {
+      if (!b || b.category !== CATEGORY) return;
+      const currency = b.currency === 'AED' ? 'AED' : 'INR';
+      const partnerId = b.partnerId || '';
+      const id = (partnerId || String(b.vendor || '').toLowerCase()) + '|' + currency;
+      let g = groups.get(id);
+      if (!g) {
+        const current = partners.find(p => p && p.id === partnerId);
+        g = { partnerId, partner: (current && current.name) || b.vendor || '', currency, earned: 0, paid: 0 };
+        groups.set(id, g);
+      }
+      g.earned = round2(g.earned + num(b.amount));
+      if (b.status === 'Paid') g.paid = round2(g.paid + num(b.amount));
+    });
+    return [...groups.values()].map(g => ({ ...g, due: round2(g.earned - g.paid) }))
+      .sort((a, b) => a.currency.localeCompare(b.currency) || a.partner.localeCompare(b.partner));
+  }
+
+  const api = { CATEGORY, validReferral, invoiceCommission, syncCommissionBills, partnerSummary };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.crmReferral = api;
+})(typeof window !== 'undefined' ? window : globalThis);
