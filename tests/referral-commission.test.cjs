@@ -204,3 +204,15 @@ test('panel lists each service with a commission tick', () => {
   assert.ok(html.includes('Commission ₹1,000.00'));
   assert.ok(html.includes('1 of 2 services'));
 });
+
+test('panel offers % of provider cost and shows each line cost', () => {
+  const doc = { id: 'd6', type: 'Quotation', currency: 'INR', client: { name: 'Acme' }, payments: [],
+    items: [{ name: 'Logo', qty: 1, rate: 24000, outsourced: { provider: 'S', cost: 23000 } }, { name: 'SEO', qty: 1, rate: 25000 }],
+    referral: { partnerId: 'p1', kind: 'vendor', type: 'cost', value: 10 } };
+  const { app } = setup('Documents', { draft: doc });
+  const html = app.appended.innerHTML;
+  assert.ok(html.includes('<option value="cost" selected>% of provider cost</option>'));
+  assert.ok(html.includes('Commission ₹2,300.00'));
+  assert.ok(html.includes('Cost ₹23,000.00'));
+  assert.ok(html.includes('Not outsourced'));
+});

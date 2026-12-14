@@ -44,7 +44,15 @@
 
   const partners = () => (typeof db !== 'undefined' && db && Array.isArray(db.referralPartners) ? db.referralPartners : []);
   const partnerById = id => partners().find(p => p && p.id === id) || null;
-  const dealText = (type, value, currency) => (type === 'fixed' ? `${money(value, currency)} fixed` : `${Number(value) || 0}% of invoice`);
+  const dealText = (type, value, currency) => (type === 'fixed' ? `${money(value, currency)} fixed`
+    : type === 'cost' ? `${Number(value) || 0}% of provider cost` : `${Number(value) || 0}% of invoice`);
+  const readType = value => (value === 'fixed' || value === 'cost' ? value : 'percent');
+  const typeOptions = selected => [['percent', '% of invoice before tax'], ['cost', '% of provider cost'], ['fixed', 'Fixed amount']]
+    .map(([value, label]) => `<option value="${value}"${readType(selected) === value ? ' selected' : ''}>${label}</option>`).join('');
+  const outsourcedCost = item => {
+    const o = item && item.outsourced;
+    return o && typeof o.provider === 'string' && o.provider.trim() && o.cost !== null && o.cost !== '' && Number.isFinite(Number(o.cost)) && Number(o.cost) >= 0 ? Number(o.cost) : null;
+  };
   const kindText = kind => (kind === 'vendor' ? 'Introduced a vendor' : 'Brought the client');
 
   function currentInvoice() {
@@ -106,7 +114,11 @@
     const rows = items.map((item, index) => {
       const name = String((item && item.name) || '').trim() || `Line ${index + 1}`;
       const amount = Number(item && item.qty) * Number(item && item.rate) || 0;
-      return `<label class="outsourcing-check referral-line"><input type="checkbox" data-rc-line="${index}" ${item && item.referralSkip === true ? '' : 'checked'} aria-label="Commission on ${esc(name)}"><span>${esc(name)}</span><small>${esc(money(amount, doc.currency))}</small></label>`;
+      const cost = outsourcedCost(item);
+      const figure = doc.referral && doc.referral.type === 'cost'
+        ? (cost === null ? 'Not outsourced' : `Cost ${money(cost, doc.currency)}`)
+        : money(amount, doc.currency);
+      return `<label class="outsourcing-check referral-line"><input type="checkbox" data-rc-line="${index}" ${item && item.referralSkip === true ? '' : 'checked'} aria-label="Commission on ${esc(name)}"><span>${esc(name)}</span><small>${esc(figure)}</small></label>`;
     }).join('');
     return `<div class="referral-lines"><p class="sub">Commission on these services (untick the ones it does not apply to):</p>${rows}</div>`;
   }
@@ -146,8 +158,7 @@
           <option value="client"${ref.kind !== 'vendor' ? ' selected' : ''}>Brought the client</option>
           <option value="vendor"${ref.kind === 'vendor' ? ' selected' : ''}>Introduced a vendor</option></select></label>
         <label class="outsourcing-field"><span>Deal</span><select data-rc-type ${on ? '' : 'disabled'} aria-label="Commission deal">
-          <option value="percent"${ref.type !== 'fixed' ? ' selected' : ''}>% of invoice before tax</option>
-          <option value="fixed"${ref.type === 'fixed' ? ' selected' : ''}>Fixed amount</option></select></label>
+          ${typeOptions(ref.type)}</select></label>
         <label class="outsourcing-field"><span>${ref.type === 'fixed' ? 'Amount' : 'Percent'}</span><input type="number" data-rc-value min="0" step="0.01" inputmode="decimal" value="${esc(ref.value ?? '')}" ${on ? '' : 'disabled'} aria-label="Commission value"></label>
         <label class="outsourcing-check" title="${esc(defaultNote)}"><input type="checkbox" data-rc-default ${pendingDefault.has(doc.id) ? 'checked' : ''} ${on ? '' : 'disabled'}><span>Save as this client's default</span></label>
       </div>
@@ -207,14 +218,14 @@
     }
     if (target.matches('[data-rc-partner]')) {
       const p = partnerById(partnerId);
-      const type = p && p.defaultType === 'fixed' ? 'fixed' : 'percent';
+      const type = readType(p && p.defaultType);
       const value = p && Number.isFinite(Number(p.defaultValue)) && p.defaultValue !== '' ? Number(p.defaultValue) : null;
       doc.referral = { partnerId, kind: (doc.referral && doc.referral.kind) || 'client', type, value };
     } else {
       doc.referral = {
         partnerId,
         kind: panel.querySelector('[data-rc-kind]').value === 'vendor' ? 'vendor' : 'client',
-        type: panel.querySelector('[data-rc-type]').value === 'fixed' ? 'fixed' : 'percent',
+        type: readType(panel.querySelector('[data-rc-type]').value),
         value: readValue(panel)
       };
     }
@@ -350,7 +361,7 @@
     modal(found ? 'Edit referral partner' : 'New referral partner', `
       <label>Name *<input id="rc-name" value="${esc(p.name)}" required></label>
       <label>Phone<input id="rc-phone" value="${esc(p.phone || '')}" inputmode="tel"></label>
-      <label>Usual deal<select id="rc-type"><option value="percent"${p.defaultType !== 'fixed' ? ' selected' : ''}>% of invoice before tax</option><option value="fixed"${p.defaultType === 'fixed' ? ' selected' : ''}>Fixed amount</option></select></label>
+      <label>Usual deal<select id="rc-type">${typeOptions(p.defaultType)}</select></label>
       <label>Percent or amount<input id="rc-value" type="number" min="0" step="0.01" value="${esc(p.defaultValue ?? '')}"></label>
       <label class="full">Note<input id="rc-note" value="${esc(p.note || '')}" placeholder="e.g. Architect, brings interior clients"></label>
       <p class="sub full">The usual deal fills in when you pick this partner on an invoice. You can change it per invoice.</p>`,
@@ -361,7 +372,7 @@
     const val = id => String((document.getElementById(id) || {}).value ?? '').trim();
     const error = document.getElementById('recordError');
     const name = val('rc-name');
-    const defaultType = val('rc-type') === 'fixed' ? 'fixed' : 'percent';
+    const defaultType = readType(val('rc-type'));
     const rawValue = val('rc-value');
     const defaultValue = rawValue === '' ? null : Number(rawValue);
     let problem = '';

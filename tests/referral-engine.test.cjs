@@ -266,3 +266,32 @@ test('no ticked services means no bill', () => {
   sync(state);
   assert.equal(state.vendorBills.length, 0);
 });
+
+test('cost deal is a % of the provider cost of ticked outsourced services', () => {
+  const doc = invoice({ discount: 10, tax: 18,
+    referral: { partnerId: 'p1', kind: 'vendor', type: 'cost', value: 10 },
+    items: [
+      { name: 'Logo', qty: 1, rate: 24000, outsourced: { provider: 'Sanya', cost: 23000 } },
+      { name: 'Identity', qty: 1, rate: 42000, outsourced: { provider: 'Sanya', cost: 30000 }, referralSkip: true },
+      { name: 'Web', qty: 1, rate: 42000, outsourced: { provider: 'Eric', cost: 0 } },
+      { name: 'SEO', qty: 1, rate: 25000 },
+      { name: 'Product', qty: 1, rate: 66000, outsourced: { provider: 'Sanya', cost: 60000 } }
+    ] });
+  const r = invoiceCommission(doc, totals);
+  assert.equal(r.base, 83000);
+  assert.equal(r.full, 8300);
+});
+
+test('cost deal follows client payments', () => {
+  const doc = invoice({ referral: { partnerId: 'p1', kind: 'vendor', type: 'cost', value: 10 },
+    items: [{ qty: 1, rate: 10000, outsourced: { provider: 'S', cost: 6000 } }], payments: [pay(5000)] });
+  const state = stateWith(doc);
+  sync(state);
+  assert.equal(state.vendorBills[0].amount, 300);
+});
+
+test('cost deal is validated like a percent', () => {
+  assert.equal(validReferral({ partnerId: 'p1', type: 'cost', value: 10 }), true);
+  assert.equal(validReferral({ partnerId: 'p1', type: 'cost', value: 150 }), false);
+  assert.equal(validReferral({ partnerId: 'p1', type: 'cost', value: 0 }), false);
+});

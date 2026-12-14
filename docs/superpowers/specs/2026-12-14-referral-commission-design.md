@@ -14,6 +14,7 @@ Eric sometimes pays commission to people who bring him a client or introduce him
 - **Quotations and proformas (added 2026-12-14):** the panel also shows on quotations and proformas. Every conversion (quotation → proforma → invoice) copies the document, so the link carries to the invoice. Only invoices raise bills.
   - A fixed deal on an invoice made from a quotation is split by that invoice's share of the quotation (before tax). A quotation split into several invoices or paid in stages never pays the fixed amount twice.
 - **Per-service tick (added 2026-12-14):** when a document has two or more services, the panel lists each one with a tick, all ticked by default. Unticking sets `item.referralSkip = true`, which is copied through conversions. A % deal counts only the ticked services (after discount, before tax). A fixed deal split from a quotation uses each invoice's share of the quotation's ticked services.
+- **% of provider cost (added 2026-12-14):** a third deal type. Base = the provider cost (`item.outsourced.cost`) of the ticked, outsourced services; lines that are not outsourced add nothing. It follows client payments like the other deals, the same as the provider's own bill.
 - **Commission bills follow client payments:** owed = commission × the share of the invoice the client has paid.
   - % deal: the base is the invoice after discount and before tax.
   - Fixed deal: the fixed amount, in the same paid share.

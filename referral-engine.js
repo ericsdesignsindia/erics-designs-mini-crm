@@ -4,7 +4,8 @@
  * Referral commission: pure, side-effect-free engine.
  *
  * An invoice carries doc.referral = { partnerId, kind, type: 'percent'|'fixed', value }.
- * Full commission: percent of (subtotal - discount, before tax), or the fixed value.
+ * Full commission: percent of (subtotal - discount, before tax), percent of the provider cost of the
+ * outsourced lines ('cost'), or the fixed value.
  * Owed so far = full x min(1, paid / total): nothing is owed before the client pays.
  * Commission bills live in state.vendorBills with category 'Referral commission':
  * - auto: autoReferral === true. The sync owns the open (unpaid) auto bill of each invoice.
@@ -23,7 +24,7 @@
     if (typeof ref.partnerId !== 'string' || !ref.partnerId.trim()) return false;
     const value = ref.value;
     if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return false;
-    if (ref.type === 'percent') return value <= 100;
+    if (ref.type === 'percent' || ref.type === 'cost') return value <= 100;
     return ref.type === 'fixed';
   }
 
@@ -48,6 +49,16 @@
   const counts = item => !!item && item.referralSkip !== true;
   const lineAmount = (doc, item) => round2(doc.type === 'Proforma' && item.proformaAmount != null ? num(item.proformaAmount) : num(item.qty) * num(item.rate));
 
+  // Provider cost of the ticked outsourced lines (item.outsourced = { provider, cost }, as set in the
+  // Outsourced services panel). Lines that are not outsourced add nothing.
+  function providerCost(doc) {
+    return round2(((doc && doc.items) || []).filter(counts).reduce((s, item) => {
+      const o = item.outsourced;
+      const ok = o && typeof o.provider === 'string' && o.provider.trim() && Number.isFinite(Number(o.cost)) && Number(o.cost) >= 0 && o.cost !== null && o.cost !== '';
+      return s + (ok ? num(o.cost) : 0);
+    }, 0));
+  }
+
   // Commission base before tax: whole invoice after discount when every line counts,
   // otherwise only the ticked lines after the same discount.
   function netOf(doc, totalsFn) {
@@ -63,14 +74,14 @@
     if (!countedInvoice(doc) || !validReferral(doc.referral)) return null;
     const t = totalsFn(doc);
     const ref = doc.referral;
-    let base = ref.type === 'percent' ? netOf(doc, totalsFn) : round2(ref.value);
+    let base = ref.type === 'percent' ? netOf(doc, totalsFn) : ref.type === 'cost' ? providerCost(doc) : round2(ref.value);
     if (ref.type === 'fixed') {
       const quote = rootQuotation(doc, docs);
       const quoteNet = quote ? netOf(quote, totalsFn) : 0;
       if (quoteNet > 0) base = round2(ref.value * Math.min(1, Math.max(0, netOf(doc, totalsFn) / quoteNet)));
       else if (!((doc.items || []).some(counts))) base = 0;
     }
-    const full = ref.type === 'percent' ? round2(base * ref.value / 100) : base;
+    const full = ref.type === 'fixed' ? base : round2(base * ref.value / 100);
     const ratio = num(t.total) > 0 ? Math.min(1, Math.max(0, num(t.paid) / num(t.total))) : 0;
     return { currency: doc.currency || 'INR', base, full, ratio, earned: round2(full * ratio) };
   }
