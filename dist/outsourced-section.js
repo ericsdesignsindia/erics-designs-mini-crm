@@ -55,8 +55,8 @@
     if (!providers.length) return '<p class="sub">No providers yet. Tick “Outsourced” on a document line to add one.</p>';
     const rows = providers.map(p => {
       const advance = p.advancePercent !== null;
-      return `<div class="finance-bill-row provider-terms-row">
-        <div><b>${esc(p.name)}</b><small>${advance ? `${esc(p.advancePercent)}% advance once the client pays, balance on delivery once the client has paid in full` : 'Owed the share the client has paid'}</small></div>
+      return `<div class="provider-terms-row">
+        <div class="provider-terms-name"><b>${esc(p.name)}</b><small>${advance ? `${esc(p.advancePercent)}% advance once the client pays, balance on delivery once the client has paid in full` : 'Owed the share the client has paid'}</small></div>
         <label class="outsourcing-field"><span>Terms</span><select id="pt-mode-${esc(p.key)}" aria-label="Payment terms for ${esc(p.name)}">
           <option value="payments"${advance ? '' : ' selected'}>Follows client payments</option>
           <option value="advance"${advance ? ' selected' : ''}>Advance, balance on delivery</option></select></label>

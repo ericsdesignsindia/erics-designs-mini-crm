@@ -1817,6 +1817,14 @@ html body.ea360-interface #app#app .outsourcing-panel input[type="number"] { min
   .outsourcing-name, .outsourcing-check, .outsourcing-commission { grid-column: 1 / -1; }
 }
 /* Referral commission panel (2026-12-14): the five fields sit in one row, two per row on phones. */
+.provider-terms-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, .7fr) auto; gap: 10px 14px; align-items: end; padding: 12px 0; border-top: 1px solid rgba(0, 0, 0, .08); }
+.provider-terms-row:first-of-type { border-top: 0; }
+.provider-terms-name b, .provider-terms-name small { display: block; }
+.provider-terms-name small { margin-top: 3px; opacity: .72; line-height: 1.35; }
+.provider-terms-row select, .provider-terms-row input[type="number"] { width: 100%; min-height: 44px; box-sizing: border-box; }
+.provider-terms-row .actions .smallbtn { min-height: 44px; }
+@media (max-width: 720px) { .provider-terms-row { grid-template-columns: 1fr 1fr; } .provider-terms-name { grid-column: 1 / -1; } }
+@media (max-width: 420px) { .provider-terms-row { grid-template-columns: 1fr; } }
 .referral-fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1.3fr); gap: 10px 12px; align-items: end; }
 .referral-fields select, .referral-fields input[type="number"] { width: 100%; min-height: 44px; box-sizing: border-box; }
 @media (max-width: 900px) { .referral-fields { grid-template-columns: 1fr 1fr; } .referral-fields .outsourcing-check { grid-column: 1 / -1; } }
