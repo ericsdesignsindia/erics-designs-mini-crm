@@ -5,8 +5,11 @@
  *
  * A document line is outsourced when item.outsourced = { provider, cost }.
  * Commission = client revenue (qty x rate less document discount) - provider cost.
- * Provider bills are created from Invoices only, and only for the share the
- * client has paid (see syncProviderBills).
+ * Provider bills are created from Invoices only. By default a provider is owed the share
+ * the client has paid (see syncProviderBills). A provider with advance terms
+ * (state.providerTerms = [{ key, advancePercent }]) is owed advancePercent of its cost once the
+ * client has paid anything, and the rest of a line's cost once that line is ticked delivered
+ * (item.outsourced.delivered) and the client has paid the invoice in full.
  *
  * Bill kinds for one invoice + provider (sourceInvoiceId + providerKey):
  * - auto: autoOutsourced === true. The sync owns unpaid auto bills (edits/removes them).
@@ -82,11 +85,46 @@
     return out;
   }
 
+  // Valid advance terms: Map providerKey -> advance percent (above 0, below 100).
+  function advanceTerms(state) {
+    const map = new Map();
+    ((state && state.providerTerms) || []).forEach(t => {
+      const pct = Number(t && t.advancePercent);
+      if (t && t.key && Number.isFinite(pct) && pct > 0 && pct < 100) map.set(t.key, pct);
+    });
+    return map;
+  }
+
+  // Every provider named on a document line or a provider bill, with its advance terms, by name.
+  function knownProviders(state) {
+    const terms = advanceTerms(state);
+    const byKey = new Map();
+    const add = (name, key) => {
+      const k = key || providerKey(name);
+      if (k && !byKey.has(k)) byKey.set(k, { key: k, name: String(name || '').trim(), advancePercent: terms.has(k) ? terms.get(k) : null });
+    };
+    ((state && state.documents) || []).forEach(doc => documentCommission(doc).lines.forEach(line => add(line.provider)));
+    ((state && state.vendorBills) || []).forEach(b => { if (b && b.category === CATEGORY) add(b.vendor, b.providerKey); });
+    return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   // Target amount per provider for one invoice, in line order: [{ key, vendor, target }].
-  function providerTargets(doc, totalsFn) {
+  function providerTargets(doc, totalsFn, terms) {
     if (!doc || doc.type !== 'Invoice' || doc.status === 'Draft' || doc.status === 'Cancelled') return [];
     const ratio = paidRatio(doc, totalsFn);
-    return lineProviders(doc).map(p => ({ key: p.key, vendor: p.vendor, target: round2(p.cost * ratio) }));
+    const paidInFull = ratio >= 1 - 1e-9;
+    return lineProviders(doc).map(p => {
+      const advance = terms && terms.get(p.key);
+      if (!advance) return { key: p.key, vendor: p.vendor, target: round2(p.cost * ratio) };
+      let target = 0;
+      documentCommission(doc).lines.forEach(line => {
+        if (providerKey(line.provider) !== p.key) return;
+        const delivered = !!(doc.items[line.index].outsourced || {}).delivered;
+        if (ratio > 0) target += line.cost * advance / 100;
+        if (delivered && paidInFull) target += line.cost * (1 - advance / 100);
+      });
+      return { key: p.key, vendor: p.vendor, target: round2(target) };
+    });
   }
 
   const billCurrency = b => b.currency || 'INR';
@@ -122,8 +160,9 @@
 
     // Every invoice that has a target or a linked bill, with the document that produced its targets.
     const invoices = new Map();
+    const terms = advanceTerms(state);
     docs.forEach(doc => {
-      const targets = providerTargets(doc, totalsFn);
+      const targets = providerTargets(doc, totalsFn, terms);
       if (targets.length && !invoices.has(doc.id)) invoices.set(doc.id, { doc, targets });
     });
     bills.filter(isAuto).forEach(b => {
@@ -222,7 +261,7 @@
       .sort((a, b) => a.currency.localeCompare(b.currency) || a.provider.localeCompare(b.provider));
   }
 
-  const api = { providerKey, isOutsourced, documentCommission, paidRatio, syncProviderBills, reviewInvoiceBills, providerSummary };
+  const api = { providerKey, isOutsourced, documentCommission, paidRatio, syncProviderBills, reviewInvoiceBills, providerSummary, advanceTerms, knownProviders };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.crmOutsourcing = api;
 })(typeof window !== 'undefined' ? window : globalThis);

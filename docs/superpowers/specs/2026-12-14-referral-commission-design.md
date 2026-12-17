@@ -64,3 +64,9 @@ Eric sometimes pays commission to people who bring him a client or introduce him
   - UI in `referral-commission.js`: editor panel, persist hook, page, nav button.
   - Styles appended to fernly-ui.css and cirrel-ui.css only if needed.
   - Script tags in classic.html and index.html, plus scripts/sync-dist.cjs.
+
+## Provider payment terms (added 2026-12-17)
+
+- Outsourced page, "Provider payment terms": per provider, either "Follows client payments" (default: owed cost × share the client has paid) or "Advance, balance on delivery" with an advance percent (1–99). Stored as `db.providerTerms = [{ key, advancePercent }]`.
+- With advance terms (e.g. Sanya / Gudhal at 30%): the advance (30% of that provider's cost on the invoice) is owed once the client has paid anything on the invoice. The rest of a line's cost is owed once that line's "Work delivered" tick (`item.outsourced.delivered`, invoices only) is on and the client has paid the invoice in full.
+- Bills still come from Invoices only, through the same sync: a paid advance bill counts as covered, so the balance appears as a new bill. Referral commission is unchanged.

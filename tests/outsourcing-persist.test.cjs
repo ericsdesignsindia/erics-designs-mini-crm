@@ -12,7 +12,8 @@ const round2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 // Minimal fake of the editor panel DOM: one row (line 0) inside #outsourcingPanel.
 function fakePanel() {
   const el = (extra = {}) => ({ textContent: '', value: '', checked: false, disabled: false, attrs: {}, classList: { toggle() {} }, setAttribute(k, v) { this.attrs[k] = v; }, ...extra });
-  const parts = { '[data-os-name]': el(), '[data-os-on]': el({ checked: true }), '[data-os-provider]': el(), '[data-os-cost]': el(), '[data-os-commission]': el() };
+  const parts = { '[data-os-name]': el(), '[data-os-on]': el({ checked: true }), '[data-os-provider]': el(), '[data-os-cost]': el(), '[data-os-commission]': el(), '[data-os-delivered]': el() };
+  parts['[data-os-delivered-wrap]'] = el({ hidden: true, title: '', querySelector: sel => (sel === '[data-os-delivered]' ? parts['[data-os-delivered]'] : null) });
   const panelParts = { '[data-os-summary]': el(), '[data-os-review]': el() };
   const panel = { querySelectorAll: () => [row], querySelector: sel => panelParts[sel] || null, contains: () => false, remove() {} };
   const row = { dataset: { line: '0' }, querySelector: sel => parts[sel] || null, closest: sel => (sel === '.outsourcing-row' ? row : sel === '#outsourcingPanel' ? panel : null) };
@@ -249,4 +250,24 @@ test('editor shows the provider-changed note for the open invoice', () => {
   crm.context.db.vendorBills[0].providerKey = 'pixel-co';
   editCost(crm, '400');
   assert.equal(crm.dom.panelParts['[data-os-review]'].textContent, '');
+});
+
+test('Work delivered shows only on invoices for a provider with advance terms, and is kept on the line', () => {
+  const crm = createCrm();
+  const wrap = crm.dom.parts['[data-os-delivered-wrap]'];
+  editCost(crm, '400');
+  assert.equal(wrap.hidden, true, 'no terms: hidden');
+  crm.context.db.providerTerms = [{ key: 'pixel-co', advancePercent: 30 }];
+  crm.context.draft = { id: 'inv1', type: 'Invoice', currency: 'INR', discount: 0, items: [{ name: 'Site', qty: 1, rate: 1000 }] };
+  crm.dom.parts['[data-os-delivered]'].checked = true;
+  crm.fire('change', crm.dom.parts['[data-os-delivered]']);
+  assert.equal(wrap.hidden, false);
+  assert.match(wrap.title, /paid 30% once the client pays/);
+  assert.deepEqual({ ...crm.context.draft.items[0].outsourced }, { provider: 'Pixel Co', cost: 400, delivered: true });
+  crm.dom.parts['[data-os-delivered]'].checked = false;
+  crm.fire('change', crm.dom.parts['[data-os-delivered]']);
+  assert.deepEqual({ ...crm.context.draft.items[0].outsourced }, { provider: 'Pixel Co', cost: 400 });
+  crm.context.draft.type = 'Quotation';
+  crm.fire('change', crm.dom.parts['[data-os-delivered]']);
+  assert.equal(wrap.hidden, true, 'not on quotations');
 });

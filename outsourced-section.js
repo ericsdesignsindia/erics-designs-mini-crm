@@ -47,9 +47,46 @@
       </div>`).join('');
   }
 
+  // Payment terms per provider (db.providerTerms = [{ key, advancePercent }]). No entry = the
+  // provider is owed the share the client has paid. An entry = advancePercent once the client pays
+  // anything, the rest once a line is ticked "Work delivered" and the client has paid in full.
+  function termsHtml(state) {
+    const providers = typeof engine.knownProviders === 'function' ? engine.knownProviders(state) : [];
+    if (!providers.length) return '<p class="sub">No providers yet. Tick “Outsourced” on a document line to add one.</p>';
+    const rows = providers.map(p => {
+      const advance = p.advancePercent !== null;
+      return `<div class="finance-bill-row provider-terms-row">
+        <div><b>${esc(p.name)}</b><small>${advance ? `${esc(p.advancePercent)}% advance once the client pays, balance on delivery once the client has paid in full` : 'Owed the share the client has paid'}</small></div>
+        <label class="outsourcing-field"><span>Terms</span><select id="pt-mode-${esc(p.key)}" aria-label="Payment terms for ${esc(p.name)}">
+          <option value="payments"${advance ? '' : ' selected'}>Follows client payments</option>
+          <option value="advance"${advance ? ' selected' : ''}>Advance, balance on delivery</option></select></label>
+        <label class="outsourcing-field"><span>Advance %</span><input type="number" id="pt-pct-${esc(p.key)}" min="1" max="99" step="1" inputmode="numeric" value="${advance ? esc(p.advancePercent) : ''}" aria-label="Advance percent for ${esc(p.name)}"></label>
+        <div class="actions"><button type="button" class="smallbtn" onclick="saveProviderTerms('${esc(p.key)}')">Save</button></div>
+      </div>`;
+    }).join('');
+    return `<p class="sub">Choose how each provider is paid. Changes update open provider bills.</p>${rows}`;
+  }
+
+  window.saveProviderTerms = guarded(function (key) {
+    const provider = (typeof engine.knownProviders === 'function' ? engine.knownProviders(db) : []).find(p => p.key === key);
+    const mode = document.getElementById(`pt-mode-${key}`);
+    const pctInput = document.getElementById(`pt-pct-${key}`);
+    if (!provider || !mode) return;
+    const name = provider.name || key;
+    const advance = mode.value === 'advance';
+    const pct = Number(String((pctInput && pctInput.value) ?? '').trim());
+    if (advance && !(Number.isFinite(pct) && pct >= 1 && pct <= 99)) { if (typeof toast === 'function') toast('Enter an advance between 1 and 99%.'); return; }
+    commitChange(() => {
+      const list = Array.isArray(db.providerTerms) ? db.providerTerms.filter(t => t && t.key !== key) : [];
+      if (advance) list.push({ key, advancePercent: pct });
+      db.providerTerms = list;
+    }, `Payment terms saved for ${name}: ${advance ? `${pct}% advance, balance on delivery` : 'follows client payments'}`);
+  });
+
   function pageHtml() {
     return pageHeader('Outsourced services.', '', 'Provider costs, your commission and bills still to pay. Internal only; never shown to clients.')
       + `<section class="panel outsourcing-report outsourced-report">${report.reportHtml(report.buildRows(db, totals))}</section>`
+      + `<section class="panel outsourced-terms"><div class="panel-head"><h3>Provider payment terms</h3></div>${termsHtml(db)}</section>`
       + `<section class="panel outsourced-summary"><div class="panel-head"><h3>Provider summary</h3></div>${summaryHtml(engine.providerSummary(db))}</section>`
       + `<section class="panel outsourced-open-bills"><div class="panel-head"><h3>Open provider bills</h3></div>${openBillsHtml(db)}</section>`;
   }

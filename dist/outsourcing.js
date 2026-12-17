@@ -52,8 +52,16 @@
       <label class="outsourcing-check"><input type="checkbox" data-os-on ${on ? 'checked' : ''} aria-label="Outsourced: ${esc(name)}"><span>Outsourced</span></label>
       <label class="outsourcing-field"><span>Provider</span><input type="text" data-os-provider value="${esc(provider)}" placeholder="Provider name" ${on ? '' : 'disabled'} aria-label="Provider name for ${esc(name)}"></label>
       <label class="outsourcing-field"><span>Provider cost</span><input type="number" data-os-cost min="0" step="0.01" inputmode="decimal" value="${esc(cost)}" ${on ? '' : 'disabled'} aria-label="Provider cost for ${esc(name)}"></label>
+      <label class="outsourcing-check" data-os-delivered-wrap hidden title="This provider is paid an advance, then the balance once the work is delivered and the client has paid in full."><input type="checkbox" data-os-delivered ${o && o.delivered ? 'checked' : ''} ${on ? '' : 'disabled'} aria-label="Work delivered: ${esc(name)}"><span>Work delivered</span></label>
       <div class="outsourcing-commission" data-os-commission></div>
     </div>`;
+  }
+
+  // Advance percent for a provider name, or null when it follows client payments.
+  function advanceFor(name) {
+    const key = engine.providerKey(name);
+    const terms = typeof engine.advanceTerms === 'function' && typeof db !== 'undefined' ? engine.advanceTerms(db) : new Map();
+    return key && terms.has(key) ? terms.get(key) : null;
   }
 
   function panelHtml(doc) {
@@ -95,6 +103,16 @@
       row.querySelector('[data-os-on]').setAttribute('aria-label', `Outsourced: ${name}`);
       row.querySelector('[data-os-provider]').setAttribute('aria-label', `Provider name for ${name}`);
       row.querySelector('[data-os-cost]').setAttribute('aria-label', `Provider cost for ${name}`);
+      const wrap = row.querySelector('[data-os-delivered-wrap]');
+      if (wrap) {
+        const advance = doc.type === 'Invoice' && item.outsourced ? advanceFor(item.outsourced.provider) : null;
+        wrap.hidden = advance === null;
+        const box = wrap.querySelector('[data-os-delivered]');
+        if (box) {
+          box.disabled = !item.outsourced;
+          if (advance !== null) wrap.title = `${item.outsourced.provider} is paid ${advance}% once the client pays, and the rest once this work is delivered and the client has paid in full.`;
+        }
+      }
       const out = row.querySelector('[data-os-commission]');
       const line = byIndex.get(index);
       let text = '';
@@ -170,7 +188,9 @@
       // Blank or invalid cost (type=number gives '' for "1,500") is stored as null: not counted until entered.
       const raw = String(costInput.value ?? '').trim();
       const cost = raw === '' ? NaN : Number(raw);
+      const deliveredBox = row.querySelector('[data-os-delivered]');
       item.outsourced = { provider: providerInput.value.trim(), cost: Number.isFinite(cost) && cost >= 0 ? cost : null };
+      if (deliveredBox && deliveredBox.checked) item.outsourced.delivered = true;
     } else {
       delete item.outsourced;
     }

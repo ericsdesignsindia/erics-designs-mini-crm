@@ -108,3 +108,28 @@ test('Accounts shows a link, not the full report', () => {
   assert.ok(panel.innerHTML.includes("nav('Outsourced')"));
   assert.ok(!panel.innerHTML.includes('outsourcing-report-table'));
 });
+
+test('Provider payment terms: lists providers and saves an advance percent', () => {
+  const { context, app } = setup('Outsourced');
+  context.render();
+  assert.ok(app.innerHTML.includes('Provider payment terms'));
+  assert.ok(app.innerHTML.includes('id="pt-pct-pixel-studio"'));
+  assert.ok(app.innerHTML.includes("saveProviderTerms('pixel-studio')"));
+  const inputs = { 'pt-mode-pixel-studio': { value: 'advance' }, 'pt-pct-pixel-studio': { value: '30' } };
+  const getById = context.document.getElementById;
+  context.document.getElementById = id => inputs[id] || getById(id);
+  const commits = [];
+  context.commitChange = (work, message) => { work(); commits.push(message); return true; };
+  context.toast = m => commits.push('toast: ' + m);
+  context.saveProviderTerms('pixel-studio');
+  assert.deepEqual(JSON.parse(JSON.stringify(context.db.providerTerms)), [{ key: 'pixel-studio', advancePercent: 30 }]);
+  assert.deepEqual(commits, ['Payment terms saved for Pixel Studio: 30% advance, balance on delivery']);
+  inputs['pt-pct-pixel-studio'].value = '150';
+  context.saveProviderTerms('pixel-studio');
+  assert.equal(commits.pop(), 'toast: Enter an advance between 1 and 99%.');
+  assert.equal(context.db.providerTerms[0].advancePercent, 30);
+  inputs['pt-mode-pixel-studio'].value = 'payments';
+  context.saveProviderTerms('pixel-studio');
+  assert.deepEqual(JSON.parse(JSON.stringify(context.db.providerTerms)), []);
+  assert.equal(commits.pop(), 'Payment terms saved for Pixel Studio: follows client payments');
+});
