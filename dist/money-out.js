@@ -64,16 +64,21 @@
 
   function currentInvoice() {
     const d = typeof draft !== 'undefined' ? draft : null;
-    return d && d.type === 'Invoice' && Array.isArray(d.items) ? d : null;
+    return d && (d.type === 'Invoice' || d.type === 'Proforma') && Array.isArray(d.items) ? d : null;
   }
 
   function panelHtml(doc) {
     const docs = typeof db !== 'undefined' && db && Array.isArray(db.documents) ? db.documents : [];
-    const saved = docs.find(d => d && d.id === doc.id && d.type === 'Invoice');
-    const head = `<div class="panel-head"><h3>Money out on this invoice</h3></div>
-      <p class="sub outsourcing-hint">Internal. Provider and commission bills raised from this invoice. Never shown on the PDF, Word file, WhatsApp text or client portal.</p>`;
-    if (!saved) return `${head}<p class="sub">Bills appear here once the invoice is saved and the client pays.</p>`;
-    const s = summary(db, saved, typeof totals === 'function' ? totals : null);
+    const kind = doc.type === 'Proforma' ? 'proforma' : 'invoice';
+    const saved = docs.find(d => d && d.id === doc.id && d.type === doc.type);
+    const head = `<div class="panel-head"><h3>Money out on this ${kind}</h3></div>
+      <p class="sub outsourcing-hint">Internal. Provider and commission bills raised from this ${kind}. Never shown on the PDF, Word file, WhatsApp text or client portal.${kind === 'proforma' ? ' When the final invoice is sent, these bills move to it.' : ''}</p>`;
+    if (!saved) return `${head}<p class="sub">Bills appear here once the ${kind} is saved and the client pays.</p>`;
+    // A proforma is measured against the full deal value (qty x rate), not its advance lines.
+    const measured = saved.type === 'Proforma'
+      ? { ...saved, type: 'Invoice', items: (saved.items || []).map(item => { const copy = { ...item }; delete copy.proformaAmount; return copy; }) }
+      : saved;
+    const s = summary(db, measured, typeof totals === 'function' ? totals : null);
     const c = s.currency;
     const rows = s.rows.map(r => `<tr>
         <td data-label="Paid to"><b>${esc(r.name || '-')}</b> <small class="sub">${LABEL[r.kind]}</small></td>

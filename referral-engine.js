@@ -101,6 +101,33 @@
     return addDays(latest || today, 7);
   }
 
+  // ---- Proforma advances (same helper in outsourcing-engine.js and referral-engine.js) ----
+  // A saved proforma with an advance bills on its own until a sent final invoice is made from it.
+  // It bills on the full deal value (qty x rate, never its proformaAmount lines), so a 50% proforma
+  // paid in full counts as half paid. Once that invoice is sent, the proforma's bills move onto it
+  // (sourceInvoiceId), where they count as covered: nothing is raised twice.
+  function finalInvoiceFor(proforma, docs) {
+    return (docs || []).find(d => d && d.type === 'Invoice' && d.status !== 'Draft' && d.status !== 'Cancelled'
+      && (d.sourceProformaId === proforma.id || d.sourceId === proforma.id || (d.payments || []).some(p => p && p.sourceProformaId === proforma.id))) || null;
+  }
+  function billingView(doc, docs) {
+    if (!doc || doc.type !== 'Proforma' || doc.status === 'Draft' || doc.status === 'Cancelled') return doc;
+    if (!((doc.payments || []).some(p => p && Number(p.amount) > 0)) || finalInvoiceFor(doc, docs)) return null;
+    return { ...doc, type: 'Invoice', items: (doc.items || []).map(item => { const copy = { ...item }; delete copy.proformaAmount; return copy; }) };
+  }
+  function handOverProformaBills(state, isMine) {
+    const docs = (state && state.documents) || [];
+    ((state && state.vendorBills) || []).forEach(b => {
+      if (!b || !isMine(b) || !b.sourceInvoiceId) return;
+      const proforma = docs.find(d => d && d.id === b.sourceInvoiceId && d.type === 'Proforma');
+      const invoice = proforma && finalInvoiceFor(proforma, docs);
+      if (!invoice) return;
+      if (b.note && proforma.number && invoice.number) b.note = String(b.note).split(proforma.number).join(invoice.number);
+      b.sourceInvoiceId = invoice.id;
+      b.sourceInvoiceNumber = invoice.number || '';
+    });
+  }
+
   const billCurrency = b => b.currency || 'INR';
   const isCommissionFor = (b, invoiceId) => !!b && b.category === CATEGORY && b.sourceInvoiceId === invoiceId;
   const isAuto = b => b.autoReferral === true;
@@ -118,8 +145,10 @@
     };
 
     // Every invoice with a target, plus every invoice that still has an open auto bill.
+    handOverProformaBills(state, b => b.category === CATEGORY);
     const invoices = new Map();
-    (state.documents || []).forEach(doc => {
+    (state.documents || []).forEach(source => {
+      const doc = billingView(source, state.documents);
       const commission = invoiceCommission(doc, totalsFn, state.documents);
       const partner = commission && partners.find(p => p && p.id === doc.referral.partnerId);
       if (commission && partner && !invoices.has(doc.id)) invoices.set(doc.id, { doc, commission, partner });

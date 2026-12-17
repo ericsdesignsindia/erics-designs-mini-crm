@@ -70,3 +70,10 @@ Eric sometimes pays commission to people who bring him a client or introduce him
 - Outsourced page, "Provider payment terms": per provider, either "Follows client payments" (default: owed cost × share the client has paid) or "Advance, balance on delivery" with an advance percent (1–99). Stored as `db.providerTerms = [{ key, advancePercent }]`.
 - With advance terms (e.g. Sanya / Gudhal at 30%): the advance (30% of that provider's cost on the invoice) is owed once the client has paid anything on the invoice. The rest of a line's cost is owed once that line's "Work delivered" tick (`item.outsourced.delivered`, invoices only) is on and the client has paid the invoice in full.
 - Bills still come from Invoices only, through the same sync: a paid advance bill counts as covered, so the balance appears as a new bill. Referral commission is unchanged.
+
+## Bills from proforma advances (added 2026-12-17)
+
+- A saved proforma (not Draft or Cancelled) with an advance payment raises provider and commission bills like an invoice, so a provider's advance (e.g. Gudhal's 30%) can be paid before the final invoice exists.
+- It is measured on the full deal value (qty × rate, never the proforma's `proformaAmount` lines): a ₹99,500 advance on a ₹1,99,000 deal is half paid.
+- When a final invoice made from that proforma is sent (linked by `sourceProformaId`, `sourceId`, or a payment's `sourceProformaId`), the proforma's bills move onto it (`sourceInvoiceId`, `sourceInvoiceNumber`, note). Paid ones count as covered there, so nothing is raised twice. While that invoice is still Draft, the proforma keeps its bills.
+- The Money out panel also shows on proformas.

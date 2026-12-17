@@ -114,3 +114,13 @@ test('an unsaved invoice explains when bills appear', () => {
   context.render();
   assert.ok(panel().innerHTML.includes('Bills appear here once the invoice is saved and the client pays.'));
 });
+
+test('a proforma shows its advance against the full deal value, and its bills', () => {
+  const pf = invoice({ id: 'pf1', type: 'Proforma', number: 'ED-PF-0007', items: [{ name: 'Branding', qty: 1, rate: 199000, proformaAmount: 99500 }] });
+  const list = bills().map(b => (b.sourceInvoiceId === 'inv1' ? { ...b, sourceInvoiceId: 'pf1' } : b));
+  const { panel } = setup(pf, list);
+  const html = panel().innerHTML;
+  assert.ok(html.includes('Money out on this proforma'));
+  assert.ok(html.includes('₹99,500.00</b> of ₹1,99,000.00'));
+  assert.ok(html.includes("markVendorBillPaid('os1')"));
+});
