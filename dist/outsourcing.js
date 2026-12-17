@@ -351,11 +351,11 @@
         <td data-label="Commission" class="num${r.commission < 0 ? ' is-loss' : ''}">${esc(commissionText(r.commission, r.currency))}</td>
         <td data-label="Provider bill">${esc(r.billStatus)}</td>
       </tr>`).join('');
-    return `<div class="panel-head"><h3>Not invoiced yet</h3></div>
+    return `<div class="outsourcing-pipeline"><div class="panel-head"><h3>Not invoiced yet</h3></div>
       <p class="sub outsourcing-hint">Quotes and proformas with outsourced lines. They move to the table above once the invoice is made. A proforma advance can already raise provider bills.</p>
       <div class="outsourcing-report-scroll"><table class="outsourcing-report-table">
         <thead><tr><th>Client</th><th>Document</th><th>Stage</th><th>Client price</th><th>Provider cost</th><th>Commission</th><th>Provider bill</th></tr></thead>
-        <tbody>${body}</tbody></table></div>`;
+        <tbody>${body}</tbody></table></div></div>`;
   }
 
   window.crmOutsourcingReport = { buildRows, money, pipelineRows, pipelineHtml };

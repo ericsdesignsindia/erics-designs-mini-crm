@@ -1756,7 +1756,10 @@ body:has(.sync-review-button) #app { padding-bottom: 88px; }
 }
 
 /* Accounts transactions: the Actions menu was squeezed to "Actic" in its narrow last column. */
-html body.ea360-interface #app#app select.ledger-actions-select { min-width: 112px; width: auto; max-width: none; padding-right: 28px; text-overflow: clip; }
+/* The menu is as wide as its longest option ("Download voucher") unless pinned; pin it to fit "Actions". */
+html body.ea360-interface #app#app select.ledger-actions-select { width: 104px; min-width: 104px; max-width: 104px; text-overflow: clip; }
+/* The note column kept 200px even when the table no longer fit; 120px lets the Actions column show. */
+html body.ea360-interface #app#app #accountRows table td:nth-child(4) { min-width: 120px; }
 html body.ea360-interface #app#app td:has(> select.ledger-actions-select) { white-space: nowrap; width: 1%; }
 .sync-review-list { display: grid; gap: 10px; margin: 14px 0; }
 .sync-review-row {
@@ -1964,3 +1967,10 @@ html body #app .reminder-center .reminder-total{font-size:18px!important;white-s
 html body #app .reminder-center .reminder-text{width:100%!important;min-height:220px!important;font:13px/1.5 inherit!important;resize:vertical!important}
 html body #app .reminder-center .reminder-actions{display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important}
 html body #app .reminder-center .reminder-actions button{min-height:44px!important}
+
+/* Accounts: only the two money-due tiles remain under the cash panel; use two columns, not four. */
+html body.ea360-interface #app#app .accounting-metric-grid.accounting-due-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+  html body.ea360-interface #app#app .accounting-metric-grid.accounting-due-grid { grid-template-columns: 1fr; }
+}
+.outsourcing-pipeline { margin-top: 24px; padding-top: 18px; border-top: 1px solid rgba(0, 0, 0, .08); }
