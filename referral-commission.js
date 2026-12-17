@@ -292,11 +292,11 @@
     const rows = list.map(p => `<tr>
         <td data-label="Partner"><b>${esc(p.name)}</b>${p.note ? `<small class="sub"> · ${esc(p.note)}</small>` : ''}</td>
         <td data-label="Phone">${esc(p.phone || '')}</td>
-        <td data-label="Usual deal">${esc(p.defaultValue ? dealText(p.defaultType, p.defaultValue, 'INR') : 'Not set')}</td>
+        <td data-label="Default deal">${esc(p.defaultValue ? dealText(p.defaultType, p.defaultValue, 'INR') : 'Not set')}</td>
         <td data-label="Actions"><div class="actions"><button type="button" class="smallbtn" onclick="crmReferralUi.editPartner('${esc(p.id)}')">Edit</button><button type="button" class="smallbtn" onclick="crmReferralUi.deletePartner('${esc(p.id)}')">Delete</button></div></td>
       </tr>`).join('');
     return `<div class="outsourcing-report-scroll"><table class="outsourcing-report-table referral-table referral-partners-table">
-      <thead><tr><th>Partner</th><th>Phone</th><th>Usual deal</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      <thead><tr><th>Partner</th><th>Phone</th><th>Default deal</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   function summaryHtml() {
@@ -323,14 +323,32 @@
       </div>`).join('');
   }
 
+  // Quotes and proformas no invoice has been made from yet: listed so a deal is visible
+  // before it is invoiced. Measured as if invoiced on the full deal value; nothing owed until paid.
+  const CLOSED_QUOTE = ['Cancelled', 'Declined', 'Rejected', 'Expired', 'Lost'];
+  function notInvoicedYet(doc, docs) {
+    if (!doc || !doc.referral || !doc.referral.partnerId) return false;
+    if (doc.type === 'Quotation' ? CLOSED_QUOTE.includes(doc.status) : doc.type !== 'Proforma' || doc.status === 'Cancelled') return false;
+    const later = doc.type === 'Quotation' ? ['Invoice', 'Proforma'] : ['Invoice'];
+    return !docs.some(d => d && d.id !== doc.id && d.status !== 'Cancelled' && later.includes(d.type)
+      && (d.rootId === doc.id || d.sourceId === doc.id || d.sourceProformaId === doc.id
+        || (d.payments || []).some(pay => pay && pay.sourceProformaId === doc.id)));
+  }
+  function asInvoice(doc) {
+    return { ...doc, type: 'Invoice', status: 'Sent', items: (doc.items || []).map(item => { const copy = { ...item }; delete copy.proformaAmount; return copy; }) };
+  }
+
   function invoicesHtml() {
     const rows = [];
-    ((db && db.documents) || []).forEach(doc => {
-      const c = engine.invoiceCommission(doc, totals, db.documents);
+    const docs = (db && db.documents) || [];
+    docs.forEach(doc => {
+      const pending = notInvoicedYet(doc, docs);
+      const c = pending ? engine.invoiceCommission(asInvoice(doc), totals, docs) : engine.invoiceCommission(doc, totals, docs);
       if (!c) return;
+      if (pending && doc.type === 'Quotation') { c.ratio = 0; c.earned = 0; }
       const p = partnerById(doc.referral.partnerId);
       rows.push(`<tr>
-        <td data-label="Invoice"><button type="button" class="linklike" onclick="openDoc('${esc(doc.id)}')">${esc(doc.number || '')}</button></td>
+        <td data-label="Document"><button type="button" class="linklike" onclick="openDoc('${esc(doc.id)}')">${esc(doc.number || '')}</button>${pending ? `<small class="sub"> · ${esc(doc.type)}</small>` : ''}</td>
         <td data-label="Client">${esc((doc.client && doc.client.name) || '')}</td>
         <td data-label="Partner">${esc(p ? p.name : 'Deleted partner')}<small class="sub"> · ${esc(kindText(doc.referral.kind))}</small></td>
         <td data-label="Deal">${esc(dealText(doc.referral.type, doc.referral.value, c.currency))}</td>
@@ -338,9 +356,9 @@
         <td data-label="Client paid">${esc(`${Math.round(c.ratio * 100)}%`)}</td>
         <td data-label="Owed so far" class="num">${esc(money(c.earned, c.currency))}${engine.reviewInvoice(db, doc).otherCurrency ? '<span class="outsourcing-note">Paid in another currency — check</span>' : ''}</td></tr>`);
     });
-    if (!rows.length) return '<p class="sub">No invoices with a referral partner yet. Pick a partner in the invoice editor, under "Referral commission".</p>';
+    if (!rows.length) return '<p class="sub">No jobs with a referral partner yet. Pick a partner on a quotation or invoice, under "Referral commission".</p>';
     return `<div class="outsourcing-report-scroll"><table class="outsourcing-report-table referral-table">
-      <thead><tr><th>Invoice</th><th>Client</th><th>Partner</th><th>Deal</th><th>Commission</th><th>Client paid</th><th>Owed so far</th></tr></thead>
+      <thead><tr><th>Document</th><th>Client</th><th>Partner</th><th>Deal</th><th>Commission</th><th>Client paid</th><th>Owed so far</th></tr></thead>
       <tbody>${rows.join('')}</tbody></table></div>`;
   }
 
@@ -350,7 +368,7 @@
       + `<section class="panel referral-partners"><div class="panel-head"><h3>Referral partners</h3></div>${partnersHtml()}</section>`
       + `<section class="panel referral-summary"><div class="panel-head"><h3>Partner summary</h3></div>${summaryHtml()}</section>`
       + `<section class="panel referral-open-bills"><div class="panel-head"><h3>Open commission bills</h3></div>${openBillsHtml()}</section>`
-      + `<section class="panel referral-invoices"><div class="panel-head"><h3>Invoices with commission</h3></div>${invoicesHtml()}</section>`;
+      + `<section class="panel referral-invoices"><div class="panel-head"><h3>Jobs with commission</h3><p class="sub">Each job uses the deal set on its own document. Quotes are listed until the invoice is made.</p></div>${invoicesHtml()}</section>`;
   }
 
   // ---- Partner editor ----
@@ -361,7 +379,7 @@
     modal(found ? 'Edit referral partner' : 'New referral partner', `
       <label>Name *<input id="rc-name" value="${esc(p.name)}" required></label>
       <label>Phone<input id="rc-phone" value="${esc(p.phone || '')}" inputmode="tel"></label>
-      <label>Usual deal<select id="rc-type">${typeOptions(p.defaultType)}</select></label>
+      <label>Default deal<select id="rc-type">${typeOptions(p.defaultType)}</select></label>
       <label>Percent or amount<input id="rc-value" type="number" min="0" step="0.01" value="${esc(p.defaultValue ?? '')}"></label>
       <label class="full">Note<input id="rc-note" value="${esc(p.note || '')}" placeholder="e.g. Architect, brings interior clients"></label>
       <p class="sub full">The usual deal fills in when you pick this partner on an invoice. You can change it per invoice.</p>`,

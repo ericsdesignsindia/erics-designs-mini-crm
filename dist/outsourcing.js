@@ -307,12 +307,63 @@
     });
     return { rows, totals: totalsByCurrency };
   }
-  window.crmOutsourcingReport = { buildRows, money };
+  // Quotes and proformas with outsourced lines that no invoice has been made from yet.
+  // Listed apart from invoices (and left out of their totals), so a deal is never counted twice.
+  const CLOSED_QUOTE = ['Cancelled', 'Declined', 'Rejected', 'Expired', 'Lost'];
+  function pipelineRows(state) {
+    const docs = ((state && state.documents) || []).filter(Boolean);
+    const live = docs.filter(d => d.status !== 'Cancelled');
+    const madeFrom = (doc, type) => live.some(d => d.type === type && d.id !== doc.id
+      && (d.rootId === doc.id || d.sourceId === doc.id || d.sourceProformaId === doc.id
+        || (d.payments || []).some(p => p && p.sourceProformaId === doc.id)));
+    const rows = [];
+    docs.forEach(doc => {
+      if (doc.type === 'Quotation') {
+        if (CLOSED_QUOTE.includes(doc.status) || madeFrom(doc, 'Invoice') || madeFrom(doc, 'Proforma')) return;
+      } else if (doc.type === 'Proforma') {
+        if (doc.status === 'Cancelled' || madeFrom(doc, 'Invoice')) return;
+      } else return;
+      const result = engine.documentCommission(doc);
+      if (!result.lines.length) return;
+      rows.push({
+        id: doc.id,
+        number: doc.number || '',
+        client: (doc.client && doc.client.name) || '',
+        stage: doc.type,
+        currency: result.currency,
+        price: result.revenue,
+        cost: result.cost,
+        commission: result.commission,
+        billStatus: billStatus(state, doc.id)
+      });
+    });
+    return rows;
+  }
+
+  function pipelineHtml(rows) {
+    if (!rows.length) return '';
+    const body = rows.map(r => `<tr>
+        <td data-label="Client">${esc(r.client)}</td>
+        <td data-label="Document"><button type="button" class="linklike" data-os-open="${esc(r.id)}">${esc(r.number)}</button></td>
+        <td data-label="Stage">${esc(r.stage)}</td>
+        <td data-label="Client price" class="num">${esc(money(r.price, r.currency))}</td>
+        <td data-label="Provider cost" class="num">${esc(money(r.cost, r.currency))}</td>
+        <td data-label="Commission" class="num${r.commission < 0 ? ' is-loss' : ''}">${esc(commissionText(r.commission, r.currency))}</td>
+        <td data-label="Provider bill">${esc(r.billStatus)}</td>
+      </tr>`).join('');
+    return `<div class="panel-head"><h3>Not invoiced yet</h3></div>
+      <p class="sub outsourcing-hint">Quotes and proformas with outsourced lines. They move to the table above once the invoice is made. A proforma advance can already raise provider bills.</p>
+      <div class="outsourcing-report-scroll"><table class="outsourcing-report-table">
+        <thead><tr><th>Client</th><th>Document</th><th>Stage</th><th>Client price</th><th>Provider cost</th><th>Commission</th><th>Provider bill</th></tr></thead>
+        <tbody>${body}</tbody></table></div>`;
+  }
+
+  window.crmOutsourcingReport = { buildRows, money, pipelineRows, pipelineHtml };
 
   function reportHtml(report) {
     if (!report.rows.length) {
       return `<div class="panel-head"><h3>Outsourced services &amp; commission</h3></div>
-        <p class="sub">No outsourced services yet. Tick “Outsourced” on a document line to track provider costs and your commission.</p>`;
+        <p class="sub">No invoices with outsourced services yet. Tick “Outsourced” on a document line to track provider costs and your commission.</p>`;
     }
     const body = report.rows.map(r => `<tr>
         <td data-label="Client">${esc(r.client)}</td>

@@ -88,3 +88,41 @@ test('detached bills show in bill status; a provider change after payment is fla
   assert.equal(rows[0].billStatus, 'Paid ₹6,000.00');
   assert.equal(rows[0].note, 'Provider changed after payment — check bills');
 });
+
+function buildPipeline(documents, vendorBills = []) {
+  const context = {
+    db: { documents, vendorBills }, draft: null, view: 'Outsourced', financeCategories: [],
+    totals, render() {}, console: { error() {}, log() {} },
+    document: { addEventListener() {}, getElementById: () => null }
+  };
+  context.window = context;
+  vm.createContext(context);
+  vm.runInContext(read('outsourcing-engine.js'), context);
+  vm.runInContext(read('outsourcing.js'), context);
+  const report = context.crmOutsourcingReport;
+  return { rows: report.pipelineRows(context.db), html: report.pipelineHtml(report.pipelineRows(context.db)), empty: report.reportHtml({ rows: [], totals: {} }) };
+}
+
+test('quotes and proformas not invoiced yet are listed apart, never twice', () => {
+  const quote = (id, extra) => inv(id, { type: 'Quotation', number: 'Q-' + id, ...extra });
+  const docs = [
+    quote('q1'),
+    quote('q2', { status: 'Declined' }),
+    quote('q3'),
+    inv('i3', { rootId: 'q3', sourceId: 'q3' }), // q3 already invoiced: shown once, as the invoice
+    quote('q4'),
+    inv('p4', { type: 'Proforma', number: 'PF-4', rootId: 'q4', sourceId: 'q4', payments: [{ amount: 5000 }] }),
+    quote('q5', { items: [{ name: 'Plain', qty: 1, rate: 100 }] })
+  ];
+  const { rows, html } = buildPipeline(docs, [{ providerKey: 'pixel co', sourceInvoiceId: 'p4', amount: 3000, currency: 'INR', status: 'Paid' }]);
+  assert.equal(JSON.stringify(rows.map(r => [r.id, r.stage])), JSON.stringify([['q1', 'Quotation'], ['p4', 'Proforma']]));
+  assert.equal(rows[1].commission, 4000);
+  assert.equal(rows[1].billStatus, 'Paid ₹3,000.00');
+  assert.ok(html.includes('Not invoiced yet'));
+  assert.ok(html.includes('data-os-open="q1"'));
+});
+
+test('the empty message says quotes count too', () => {
+  const { empty } = buildPipeline([]);
+  assert.ok(empty.includes('No invoices with outsourced services yet'));
+});

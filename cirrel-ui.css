@@ -1749,6 +1749,15 @@ html:has(> body[data-theme="light"]) { color-scheme: light; }
   .sync-review-button { bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
 dialog.sync-review { max-width: 640px; }
+/* Keep the last rows and buttons of a page clear of the floating Sync review button. */
+body:has(.sync-review-button) #app { padding-bottom: 88px; }
+@media (max-width: 760px) {
+  body:has(.sync-review-button) #app { padding-bottom: 168px; }
+}
+
+/* Accounts transactions: the Actions menu was squeezed to "Actic" in its narrow last column. */
+html body.ea360-interface #app#app select.ledger-actions-select { min-width: 112px; width: auto; max-width: none; padding-right: 28px; text-overflow: clip; }
+html body.ea360-interface #app#app td:has(> select.ledger-actions-select) { white-space: nowrap; width: 1%; }
 .sync-review-list { display: grid; gap: 10px; margin: 14px 0; }
 .sync-review-row {
   display: flex;

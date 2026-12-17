@@ -216,3 +216,25 @@ test('panel offers % of provider cost and shows each line cost', () => {
   assert.ok(html.includes('Cost ₹23,000.00'));
   assert.ok(html.includes('Not outsourced'));
 });
+
+test('Commissions page lists quotes not invoiced yet with their own deal', () => {
+  const { context, app } = setup('Commissions');
+  context.db.documents.push(
+    { id: 'q1', type: 'Quotation', number: 'Q-1', status: 'Sent', currency: 'INR', client: { name: 'Mistic' },
+      items: [{ name: 'Logo', qty: 1, rate: 24000, outsourced: { provider: 'Gudhal', cost: 20000 } }], payments: [],
+      referral: { partnerId: 'p1', kind: 'vendor', type: 'cost', value: 10 } },
+    { id: 'q2', type: 'Quotation', number: 'Q-2', status: 'Sent', currency: 'INR', client: { name: 'Acme' },
+      items: [{ name: 'Site', qty: 1, rate: 10000 }], payments: [],
+      referral: { partnerId: 'p1', kind: 'client', type: 'percent', value: 10 } }
+  );
+  context.db.documents[0].rootId = 'q2'; // INV-1 was made from Q-2, so Q-2 is not listed again
+  context.render();
+  const html = app.innerHTML;
+  assert.ok(html.includes('Jobs with commission'));
+  assert.ok(html.includes('Q-1'));
+  assert.ok(!html.includes('Q-2'));
+  assert.ok(html.includes('10% of provider cost'));
+  assert.ok(html.includes('₹2,000.00'));
+  assert.ok(html.includes('Quotation'));
+  assert.ok(html.includes('Default deal'));
+});
