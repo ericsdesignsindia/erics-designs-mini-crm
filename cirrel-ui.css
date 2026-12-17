@@ -1974,3 +1974,16 @@ html body.ea360-interface #app#app .accounting-metric-grid.accounting-due-grid {
   html body.ea360-interface #app#app .accounting-metric-grid.accounting-due-grid { grid-template-columns: 1fr; }
 }
 .outsourcing-pipeline { margin-top: 24px; padding-top: 18px; border-top: 1px solid rgba(0, 0, 0, .08); }
+
+/* Vendors (2026-12-17) */
+.vendor-unsaved { opacity: .7; }
+.vendor-overview .vendor-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.vendor-total { display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px; background: rgba(0, 0, 0, .035); }
+.vendor-total span { font-size: 12px; letter-spacing: .08em; opacity: .7; }
+.vendor-total b { font-size: 24px; }
+.vendor-total small { opacity: .75; line-height: 1.4; }
+.vendor-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 20px; }
+.vendor-details div { display: grid; gap: 3px; min-width: 0; }
+.vendor-details span { font-size: 12px; opacity: .7; }
+.vendor-details b { font-weight: 600; overflow-wrap: anywhere; }
+.vendor-delete { margin: 8px 0 24px; }

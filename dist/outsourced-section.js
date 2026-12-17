@@ -86,7 +86,10 @@
   function pageHtml() {
     return pageHeader('Outsourced services.', '', 'Provider costs, your commission and bills still to pay. Internal only; never shown to clients.')
       + `<section class="panel outsourcing-report outsourced-report">${report.reportHtml(report.buildRows(db, totals))}${typeof report.pipelineHtml === 'function' ? report.pipelineHtml(report.pipelineRows(db)) : ''}</section>`
-      + `<section class="panel outsourced-terms"><div class="panel-head"><h3>Provider payment terms</h3></div>${termsHtml(db)}</section>`
+      // With the Vendors section loaded, terms are set on each vendor; this panel only points there.
+      + (window.crmVendorUi
+        ? `<section class="panel outsourced-terms"><div class="panel-head"><h3>Provider payment terms</h3></div><p class="sub">Set on each vendor (advance %, balance on delivery). <button type="button" class="linklike" onclick="nav('Vendors')">Open Vendors &rarr;</button></p></section>`
+        : `<section class="panel outsourced-terms"><div class="panel-head"><h3>Provider payment terms</h3></div>${termsHtml(db)}</section>`)
       + `<section class="panel outsourced-summary"><div class="panel-head"><h3>Provider summary</h3></div>${summaryHtml(engine.providerSummary(db))}</section>`
       + `<section class="panel outsourced-open-bills"><div class="panel-head"><h3>Open provider bills</h3></div>${openBillsHtml(db)}</section>`;
   }

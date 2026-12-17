@@ -156,6 +156,7 @@
     'Ledger': '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4Z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
     'Retainers': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>',
     'Subscriptions': '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5M12 8v4l3 2"/>',
+    'Vendors': '<path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0Z"/><path d="M5 13v7h14v-7M10 20v-4h4v4"/>',
     'Commissions': '<path d="M6 4h12M6 9h12"/><path d="M9 4c3.5 0 5.5 2 5.5 5S12.5 14 9 14H7l8 7"/>'
   };
   function navIcons() {
