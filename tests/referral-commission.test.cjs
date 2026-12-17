@@ -238,3 +238,16 @@ test('Commissions page lists quotes not invoiced yet with their own deal', () =>
   assert.ok(html.includes('Quotation'));
   assert.ok(html.includes('Default deal'));
 });
+
+test('a % of provider cost deal picks "Introduced a vendor"; the reason stays editable', () => {
+  const { context } = setup('Overview');
+  const kind = context.crmReferralUi.reasonFor;
+  // New partner pick: a provider-cost deal means a vendor, anything else a client.
+  assert.equal(kind(undefined, 'cost', false), 'vendor');
+  assert.equal(kind(undefined, 'percent', false), 'client');
+  // Switching the deal to provider cost moves the reason to vendor.
+  assert.equal(kind('client', 'cost', true), 'vendor');
+  // Other edits keep what the user chose, even "Brought the client" on a cost deal.
+  assert.equal(kind('client', 'cost', false), 'client');
+  assert.equal(kind('vendor', 'percent', true), 'vendor');
+});

@@ -53,6 +53,13 @@
     const o = item && item.outsourced;
     return o && typeof o.provider === 'string' && o.provider.trim() && o.cost !== null && o.cost !== '' && Number.isFinite(Number(o.cost)) && Number(o.cost) >= 0 ? Number(o.cost) : null;
   };
+  // Reason for a referral: a "% of provider cost" deal pays for a vendor introduction, so picking a
+  // partner with that deal, or switching the deal to it, sets "Introduced a vendor". Otherwise the
+  // reason the user chose stays.
+  function reasonFor(previous, type, typeChanged) {
+    if (type === 'cost' && (typeChanged || !previous)) return 'vendor';
+    return previous === 'vendor' ? 'vendor' : 'client';
+  }
   const kindText = kind => (kind === 'vendor' ? 'Introduced a vendor' : 'Brought the client');
 
   function currentInvoice() {
@@ -220,12 +227,14 @@
       const p = partnerById(partnerId);
       const type = readType(p && p.defaultType);
       const value = p && Number.isFinite(Number(p.defaultValue)) && p.defaultValue !== '' ? Number(p.defaultValue) : null;
-      doc.referral = { partnerId, kind: (doc.referral && doc.referral.kind) || 'client', type, value };
+      doc.referral = { partnerId, kind: reasonFor(doc.referral && doc.referral.kind, type, false), type, value };
     } else {
+      const type = readType(panel.querySelector('[data-rc-type]').value);
+      const chosen = panel.querySelector('[data-rc-kind]').value === 'vendor' ? 'vendor' : 'client';
       doc.referral = {
         partnerId,
-        kind: panel.querySelector('[data-rc-kind]').value === 'vendor' ? 'vendor' : 'client',
-        type: readType(panel.querySelector('[data-rc-type]').value),
+        kind: reasonFor(chosen, type, target.matches('[data-rc-type]') && !!doc.referral && doc.referral.type !== type),
+        type,
         value: readValue(panel)
       };
     }
@@ -423,7 +432,7 @@
     }, `Deleted referral partner ${p.name}`);
   }
 
-  window.crmReferralUi = { panelHtml, pageHtml, markDefault, editPartner: guarded(editPartner), deletePartner: guarded(deletePartner) };
+  window.crmReferralUi = { panelHtml, pageHtml, markDefault, reasonFor, editPartner: guarded(editPartner), deletePartner: guarded(deletePartner) };
 
   // ---- Navigation ----
   function addNavButton() {
