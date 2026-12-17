@@ -69,7 +69,9 @@
     const docs = preDocs || ((state && state.documents) || []).filter(d => resolveClientId(state, d) === clientId);
     return {
       invoices: docs.filter(d => isCountedInvoice(d, statusFn)),
-      proformas: docs.filter(d => d.type === 'Proforma')
+      // A cancelled proforma's advance is left out, exactly as Accounts leaves it out; if it was
+      // carried into an invoice, the invoice's copy of the payment counts instead.
+      proformas: docs.filter(d => d.type === 'Proforma' && statusFn(d) !== 'Cancelled' && d.status !== 'Cancelled')
     };
   }
 

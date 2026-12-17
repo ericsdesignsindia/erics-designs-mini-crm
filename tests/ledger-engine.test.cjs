@@ -333,3 +333,15 @@ test('date presets follow the Indian financial year', () => {
   assert.deepEqual(p('last-fy', '2026-11-28'), { from: '2025-04-01', to: '2026-03-31' });
   assert.deepEqual(p('all', '2026-11-28'), { from: '', to: '' });
 });
+
+test('a cancelled proforma advance is left out, as in Accounts; one carried into an invoice still counts once', () => {
+  const pf = (over = {}) => ({ id: 'pf1', type: 'Proforma', number: 'ED-P-0001', status: 'Cancelled', currency: 'INR', client: { id: 'c1', name: 'Alpha' },
+    date: '2026-11-02', items: [{ name: 'Logo', qty: 1, rate: 12000 }], payments: [{ id: 'a1', date: '2026-11-03', amount: 4000 }], ...over });
+  const alone = clientStatement(stateOf(inv(), pf()), 'c1', opts());
+  assert.equal(alone.totals.paid, 0);
+  assert.deepEqual(clientCurrencies(stateOf(pf()), 'c1', { statusFn }), []);
+  const carried = clientStatement(stateOf(inv({ payments: [{ id: 'a1', date: '2026-11-03', amount: 4000, sourceProformaId: 'pf1' }] }), pf()), 'c1', opts());
+  assert.equal(carried.totals.paid, 4000);
+  const live = clientStatement(stateOf(inv(), pf({ status: 'Sent' })), 'c1', opts());
+  assert.equal(live.totals.paid, 4000);
+});

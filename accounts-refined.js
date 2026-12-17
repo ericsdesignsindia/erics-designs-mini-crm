@@ -6,6 +6,8 @@
 
   const isOwnerName = value => /(^|[^a-z])(tanishka|erics?)(?=$|[^a-z])/i.test(String(value || '').toLowerCase());
   const isOwnerPayment = entry => {
+    // owner-rules.js: owners found by HR role/flag, Owner distribution category, or bills paid to an owner.
+    if (window.crmOwnerRules) return window.crmOwnerRules.isOwnerPayment(entry, db);
     if (entry.ownerPayment === true) return true;
     const employee = (db.employees || []).find(person => person.id === entry.employeeId);
     const recipients = [employee?.name, entry.employeeName, entry.payee, entry.recipient, entry.counterparty];
