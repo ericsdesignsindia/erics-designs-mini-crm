@@ -400,6 +400,10 @@
     const total = proforma ? advanceAmount : projectTotal;
     const paid = (doc.payments || []).reduce((a, p) => a + Number(p.amount || 0), 0);
     if (quote) {
+      // Optional total (quotation-total.js), only when the quotation has Show total ticked.
+      const engine = (typeof window !== 'undefined' && window.crmQuotationTotal) || (typeof require === 'function' ? require('./quotation-total.js') : null);
+      const qt = engine ? engine.summary(doc) : { show: false };
+      if (qt.show) body += para('', { after: 60 }) + totalsTable(width, qt.rows.map(row => ({ ...row, value: money(row.value) })), PDF_GOLD, 0.6);
       body += textOf('Tailored services are provided on request', { italic: true, size: 10, align: 'center', before: 120, after: 120 });
     } else {
       const trows = receipt ? [{ label: voucher ? 'PAYMENT MADE' : 'PAYMENT RECEIVED', value: money(paid), strong: true }]

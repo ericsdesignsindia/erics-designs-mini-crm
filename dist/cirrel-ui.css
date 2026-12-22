@@ -1987,3 +1987,10 @@ html body.ea360-interface #app#app .accounting-metric-grid.accounting-due-grid {
 .vendor-details span { font-size: 12px; opacity: .7; }
 .vendor-details b { font-weight: 600; overflow-wrap: anywhere; }
 .vendor-delete { margin: 8px 0 24px; }
+
+/* Quotation: Show total tick (2026-12-22) */
+.quotation-total-tick { display: flex; align-items: center; gap: 9px; margin: 14px 0 10px; font-weight: 600; cursor: pointer; }
+.quotation-total-tick input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; margin: 0; flex: none; }
+#quotationTotalBox .totalrow { gap: 12px; align-items: baseline; }
+#quotationTotalBox .totalrow.big span:first-child { font-size: 13px; line-height: 1.4; }
+#quotationTotalBox .totalrow span:last-child { white-space: nowrap; }
